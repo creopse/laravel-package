@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class Functions
@@ -90,24 +89,22 @@ class Functions
             $cleanJsonString = preg_replace('/\s+/', ' ', $jsonString);
             $data = json_decode($cleanJsonString, true);
 
-            $currentLocale = app()->getLocale();
+            // Empty or plain text value: nothing to translate
+            if (! is_array($data)) {
+                return '';
+            }
 
             // Get the value for the current locale, if available
-            $firstValue = $data[$currentLocale] ?? null;
+            $firstValue = $data[app()->getLocale()] ?? null;
 
-            try {
-                // If the value for the current locale is empty, try other locales
-                if (empty($firstValue)) {
-                    foreach ($data as $value) {
-                        if (! empty($value)) {
-                            $firstValue = $value;
-                            break;
-                        }
+            // If the value for the current locale is empty, try other locales
+            if (empty($firstValue)) {
+                foreach ($data as $value) {
+                    if (! empty($value)) {
+                        $firstValue = $value;
+                        break;
                     }
                 }
-            } catch (\Exception $e) {
-                Log::channel('debug')->debug($cleanJsonString);
-                Log::channel('debug')->debug($e->getMessage());
             }
 
             return $firstValue ?? '';

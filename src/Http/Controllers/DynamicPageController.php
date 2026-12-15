@@ -158,7 +158,8 @@ class DynamicPageController extends Controller
                     break;
 
                 case PermalinkContentType::CONTENT_MODEL->value:
-                    $query = ContentModelItem::where('is_active', true);
+                    $query = ContentModelItem::where('is_active', true)
+                        ->when($permalink->content_id, fn ($q, $contentModelId) => $q->where('content_model_id', $contentModelId));
 
                     $contentModelItem = $permalink->content_param === 'id'
                         ? $query->where($permalink->content_param, $id)->first()
@@ -201,6 +202,6 @@ class DynamicPageController extends Controller
                 'image' => $icon,
                 'favicon' => $icon,
             ],
-        ]);
+        ])->toResponse($request)->setStatusCode(404);
     }
 }

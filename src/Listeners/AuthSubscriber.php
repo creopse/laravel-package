@@ -83,7 +83,7 @@ class AuthSubscriber implements ShouldQueue
                 try {
                     $user->sendEmailVerificationNotification();
                 } catch (\Exception $e) {
-                    Log::channel('debug')->debug($e->getMessage());
+                    Log::error('Could not send the verification e-mail: '.$e->getMessage());
                 }
             }
         }
