@@ -2,7 +2,7 @@
 
 namespace Creopse\Creopse\Http\Resources\News;
 
-use Creopse\Creopse\Http\Resources\UserResource;
+use Creopse\Creopse\Http\Resources\PublicUserResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,7 +18,7 @@ class CommentResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'email' => $this->email,
+            'email' => $this->when($this->resource->isEmailVisibleTo($request->user('sanctum')), $this->email),
             'content' => $this->content,
             'isActive' => $this->is_active,
             'createdAt' => $this->created_at,
@@ -27,7 +27,7 @@ class CommentResource extends JsonResource
                 return new ArticleResource($this->article->load(['categories:id,name,slug', 'tags:id,name,slug']));
             }),
             'author' => $this->whenLoaded('author', function () {
-                return new UserResource($this->author->load(['profile', 'roles', 'permissions']));
+                return new PublicUserResource($this->author);
             }),
         ];
     }
