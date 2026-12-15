@@ -9,6 +9,7 @@ use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Enums\UserRole;
 use Creopse\Creopse\Events\Auth\UserRegisteredEvent;
 use Creopse\Creopse\Helpers\Functions;
+use Creopse\Creopse\Helpers\InstallationState;
 use Creopse\Creopse\Helpers\PasswordPolicy;
 use Creopse\Creopse\Helpers\UsernameGenerator;
 use Creopse\Creopse\Http\Resources\UserResource;
@@ -92,7 +93,7 @@ class InstallController extends Controller
     public function finalize(Request $request): JsonResponse
     {
         try {
-            $installLockPath = public_path(config('installer.lock_file_path'));
+            $installLockPath = InstallationState::lockPath();
 
             // Check that all required steps are completed
             if (! File::exists(base_path('.env'))) {
@@ -116,7 +117,7 @@ class InstallController extends Controller
 
             // Create a completion marker (optional)
             $composer = json_decode(file_get_contents(base_path('composer.json')), true);
-            File::put(storage_path('installed.lock'), json_encode([
+            File::put(InstallationState::completionMarkerPath(), json_encode([
                 'installed_at' => now()->toIso8601String(),
                 'version' => $composer['require']['creopse/creopse'],
             ]));

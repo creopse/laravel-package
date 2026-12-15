@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Http\Controllers;
 
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Helpers\InstallationState;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -17,14 +18,12 @@ class ServerController extends Controller
      */
     public function check(): JsonResponse
     {
-        $installLockExists = File::exists(public_path(config('installer.lock_file_path')));
-
         return $this->sendResponse(
             [
                 'app_url' => config('app.url'),
                 'admin_url' => config('app.admin_url'),
                 'session_domain' => config('session.domain'),
-                'installation_required' => $installLockExists,
+                'installation_required' => InstallationState::isPending(),
             ],
             ResponseStatusCode::OK,
             'Server is up and running'
