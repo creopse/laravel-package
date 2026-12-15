@@ -622,18 +622,24 @@ class CreopseServiceProvider extends ServiceProvider
         $tempComposerFile = __DIR__.'/../publishables/files/composer.temp.json';
         file_put_contents($tempComposerFile, json_encode($editedComposerContent, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
+        // Files that belong to the project once Creopse is installed: the
+        // installer never replaces them on an existing site.
         $this->publishes([
             $tempComposerFile => base_path('composer.json'),
             __DIR__.'/../publishables/files/env' => base_path('.env'),
-            __DIR__.'/../publishables/files/env.example' => base_path('.env.example'),
             __DIR__.'/../publishables/files/env.production' => base_path('.env.production'),
+            __DIR__.'/../publishables/files/npmrc' => base_path('.npmrc'),
+            __DIR__.'/../publishables/files/README.md' => base_path('README.md'),
+        ], 'creopse-project-files');
+
+        $this->publishes([
+            __DIR__.'/../publishables/files/env.example' => base_path('.env.example'),
             __DIR__.'/../publishables/files/eslintrc-auto-import.json' => base_path('.eslintrc-auto-import.json'),
             __DIR__.'/../publishables/files/gitattributes' => base_path('.gitattributes'),
             __DIR__.'/../publishables/files/gitignore' => base_path('.gitignore'),
             __DIR__.'/../publishables/files/markdownlint.jsonc' => base_path('.markdownlint.jsonc'),
             __DIR__.'/../publishables/files/htaccess' => base_path('.htaccess'),
             __DIR__.'/../publishables/files/htaccess-https' => base_path('.htaccess-https'),
-            __DIR__.'/../publishables/files/npmrc' => base_path('.npmrc'),
             __DIR__.'/../publishables/files/prettierignore' => base_path('.prettierignore'),
             __DIR__.'/../publishables/files/prettierrc' => base_path('.prettierrc'),
             __DIR__.'/../publishables/files/eslint.config.js' => base_path('eslint.config.js'),
@@ -647,7 +653,6 @@ class CreopseServiceProvider extends ServiceProvider
             __DIR__.'/../publishables/files/vite.config.ts' => base_path('vite.config.ts'),
             __DIR__.'/../publishables/files/vitest.config.ts' => base_path('vitest.config.ts'),
             __DIR__.'/../publishables/files/pnpm-workspace.yaml' => base_path('pnpm-workspace.yaml'),
-            __DIR__.'/../publishables/files/README.md' => base_path('README.md'),
         ], 'creopse-other-files');
 
         $this->publishes([
