@@ -21,18 +21,18 @@ class ContentModelItemController extends Controller
      */
     public function index(Request $request)
     {
-        $pageSize = $request->query('pageSize');
+        $pageSize = $this->pageSize($request);
 
         $prepareQuery = function () use ($request) {
             $query = $request->query('query');
-            $isActive = $request->query('isActive');
-            $contentModelId = $request->query('contentModelId');
-            $contentModelName = $request->query('contentModelName');
-            $createdByType = $request->query('createdByType');
-            $createdBy = $request->query('createdBy');
-            $dataFilters = $request->query('dataFilters', []);
-            $sortBy = $request->query('sortBy');
-            $sortDirection = strtolower($request->query('sortDirection', 'asc'));
+            $isActive = $this->queryParameter($request, 'isActive');
+            $contentModelId = $this->queryParameter($request, 'contentModelId');
+            $contentModelName = $this->queryParameter($request, 'contentModelName');
+            $createdByType = $this->queryParameter($request, 'createdByType');
+            $createdBy = $this->queryParameter($request, 'createdBy');
+            $dataFilters = $this->queryParameter($request, 'dataFilters', []);
+            $sortBy = $this->queryParameter($request, 'sortBy');
+            $sortDirection = strtolower($this->queryParameter($request, 'sortDirection', 'asc'));
 
             $items = ContentModelItem::query();
 
@@ -128,7 +128,7 @@ class ContentModelItemController extends Controller
 
         $items = $prepareQuery();
 
-        if (is_numeric($pageSize) && (int) $pageSize > 0) {
+        if ($pageSize) {
 
             $items = $items->paginate($pageSize);
 

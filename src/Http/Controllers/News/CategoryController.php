@@ -83,7 +83,7 @@ class CategoryController extends Controller
      */
     public function showCategoryArticles(Request $request, NewsCategory $newsCategory)
     {
-        $pageSize = $request->query('pageSize', 12);
+        $pageSize = $this->pageSize($request) ?? 12;
 
         $newsCategoryResource = new CategoryResource($newsCategory);
 
