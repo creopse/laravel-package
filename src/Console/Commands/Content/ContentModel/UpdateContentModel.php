@@ -76,7 +76,7 @@ class UpdateContentModel extends CreopseCommand
         }
 
         if ($this->option('data-structure') !== null) {
-            $dataStructure = $this->resolveJsonOption('data-structure');
+            $dataStructure = $this->resolveStructureOption('data-structure');
             if ($dataStructure === null) {
                 return self::FAILURE;
             }

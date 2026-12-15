@@ -294,7 +294,7 @@ The file passed as an argument must contain an object with two kinds of keys: `i
 }
 ```
 
-See `field-types.md` for the exhaustive list of available `type` values and their usage rules. A content model's `--data-structure` file (`content-model add`) only follows the "singletons" part of this format (an array of fields, no nested `index` key) — see `content-models-conventions.md`.
+See `field-types.md` for the exhaustive list of available `type` values and their usage rules. A content model's `--data-structure` file (`content-model add`) uses this same format; it generally has no collections, so only the `index` key: `{"index": [...]}` — see `content-models-conventions.md`.
 
 ---
 
