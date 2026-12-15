@@ -79,7 +79,7 @@ class TagController extends Controller
      */
     public function showTagArticles(Request $request, NewsTag $newsTag)
     {
-        $pageSize = $request->query('pageSize', 12);
+        $pageSize = $this->pageSize($request) ?? 12;
 
         $newsArticles = NewsArticle::where('status', NewsArticleStatus::PUBLISHED->value)
             ->where('published_at', '<=', Carbon::now())

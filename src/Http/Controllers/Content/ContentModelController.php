@@ -18,10 +18,10 @@ class ContentModelController extends Controller
      */
     public function index(Request $request)
     {
-        $pageSize = $request->query('pageSize');
+        $pageSize = $this->pageSize($request);
         $query = $request->query('query');
         $intent = $request->query('intent');
-        $accessScope = $request->query('accessScope');
+        $accessScope = $this->queryParameter($request, 'accessScope');
 
         if ($pageSize) {
 

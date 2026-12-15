@@ -15,7 +15,7 @@ class NotificationController extends Controller
      */
     public function userIndex(Request $request)
     {
-        $pageSize = $request->query('pageSize');
+        $pageSize = $this->pageSize($request);
 
         if ($pageSize) {
 

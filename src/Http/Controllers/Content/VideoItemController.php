@@ -22,14 +22,14 @@ class VideoItemController extends Controller
     public function index(Request $request)
     {
         $orderByPublishedAt = filter_var(
-            $request->query('orderByPublishedAt'),
+            $this->queryParameter($request, 'orderByPublishedAt'),
             FILTER_VALIDATE_BOOLEAN,
             FILTER_NULL_ON_FAILURE
         );
-        $displayType = $request->query('displayType');
+        $displayType = $this->queryParameter($request, 'displayType');
         $categories = $request->query('categories');
-        $isVisible = $request->query('isVisible');
-        $pageSize = $request->query('pageSize');
+        $isVisible = $this->queryParameter($request, 'isVisible');
+        $pageSize = $this->pageSize($request);
         $source = $request->query('source');
         $query = $request->query('query');
 
@@ -124,7 +124,7 @@ class VideoItemController extends Controller
 
         $videoItems = $prepareQuery();
 
-        if (is_numeric($pageSize) && (int) $pageSize > 0) {
+        if ($pageSize) {
 
             if (($source && $source == VideoItemSource::YOUTUBE->value) || $orderByPublishedAt === true) {
                 $videoItems = $videoItems->latest('published_at')->paginate($pageSize);

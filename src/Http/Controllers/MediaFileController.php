@@ -26,9 +26,9 @@ class MediaFileController extends Controller
      */
     public function index(Request $request)
     {
-        $pageSize = $request->query('pageSize');
-        $minSize = $request->query('minSize');
-        $maxSize = $request->query('maxSize');
+        $pageSize = $this->pageSize($request);
+        $minSize = $this->queryParameter($request, 'minSize');
+        $maxSize = $this->queryParameter($request, 'maxSize');
         $months = $request->query('months');
         $query = $request->query('query');
         $type = $request->query('type');

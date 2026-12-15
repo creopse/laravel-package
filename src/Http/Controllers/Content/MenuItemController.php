@@ -63,10 +63,10 @@ class MenuItemController extends Controller
      */
     public function index(Request $request)
     {
-        $pageSize = $request->query('pageSize');
+        $pageSize = $this->pageSize($request);
         $query = $request->query('query');
-        $menuId = $request->query('menuId');
-        $menuName = $request->query('menuName');
+        $menuId = $this->queryParameter($request, 'menuId');
+        $menuName = $this->queryParameter($request, 'menuName');
 
         if ($pageSize) {
 
