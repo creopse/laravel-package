@@ -46,7 +46,7 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
-        $pageSize = $request->query('pageSize');
+        $pageSize = $this->pageSize($request);
         $query = $request->query('query');
 
         if ($pageSize) {

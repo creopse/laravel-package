@@ -81,7 +81,7 @@ class VideoCategoryController extends Controller
      */
     public function showCategoryItems(Request $request, VideoCategory $videoCategory)
     {
-        $pageSize = $request->query('pageSize', 12);
+        $pageSize = $this->pageSize($request) ?? 12;
 
         $videoCategoryResource = new VideoCategoryResource($videoCategory);
 
