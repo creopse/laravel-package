@@ -27,11 +27,11 @@ class ArticleController extends Controller
      */
     public function index(Request $request)
     {
-        $pageSize = $request->query('pageSize');
+        $pageSize = $this->pageSize($request);
         $categories = $request->query('categories');
-        $isHeadline = $request->query('isHeadline');
-        $isVisible = $request->query('isVisible');
-        $inRandomOrder = $request->query('inRandomOrder');
+        $isHeadline = $this->queryParameter($request, 'isHeadline');
+        $isVisible = $this->queryParameter($request, 'isVisible');
+        $inRandomOrder = $this->queryParameter($request, 'inRandomOrder');
         $months = $request->query('months');
         $status = $request->query('status');
         $query = $request->query('query');
@@ -311,7 +311,7 @@ class ArticleController extends Controller
      */
     public function showArticles(Request $request)
     {
-        $pageSize = $request->query('pageSize', 12);
+        $pageSize = $this->pageSize($request) ?? 12;
         $categories = $request->query('categories');
         $tags = $request->query('tags');
 
