@@ -30,9 +30,9 @@ class TagController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function indexWithArticles()
+    public function indexWithArticles(Request $request)
     {
-        return $this->sendResponse(TagResource::collection(NewsTag::all()->load(['articles'])->loadCount(['articles'])));
+        return $this->sendResponse(TagResource::collection(NewsTag::all()->load(['articles' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->loadCount(['articles'])));
     }
 
     /**
@@ -66,9 +66,9 @@ class TagController extends Controller
     /**
      * Display the specified resource.
      */
-    public function showWithArticles(NewsTag $newsTag)
+    public function showWithArticles(Request $request, NewsTag $newsTag)
     {
-        return $this->sendResponse(new TagResource($newsTag->load(['articles'])->loadCount(['articles'])));
+        return $this->sendResponse(new TagResource($newsTag->load(['articles' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->loadCount(['articles'])));
     }
 
     /**

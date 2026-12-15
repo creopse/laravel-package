@@ -31,7 +31,7 @@ class CommentController extends Controller
                     ->orWhere('content', 'like', '%'.$query.'%');
             }
 
-            $newsComments = $newsComments->with(['article'])->latest()->paginate($pageSize);
+            $newsComments = $newsComments->with(['article' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->latest()->paginate($pageSize);
 
             return $this->sendResponse([
                 'comments' => CommentResource::collection($newsComments),

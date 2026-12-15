@@ -30,9 +30,9 @@ class CategoryController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function indexWithArticles()
+    public function indexWithArticles(Request $request)
     {
-        return $this->sendResponse(CategoryResource::collection(NewsCategory::with('articles')->withCount('articles')->orderBy('position')->get()));
+        return $this->sendResponse(CategoryResource::collection(NewsCategory::with(['articles' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->withCount('articles')->orderBy('position')->get()));
     }
 
     /**
@@ -70,9 +70,9 @@ class CategoryController extends Controller
     /**
      * Display the specified resource.
      */
-    public function showWithArticles(NewsCategory $newsCategory)
+    public function showWithArticles(Request $request, NewsCategory $newsCategory)
     {
-        return $this->sendResponse(new CategoryResource($newsCategory->load(['articles'])->loadCount(['articles'])));
+        return $this->sendResponse(new CategoryResource($newsCategory->load(['articles' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->loadCount(['articles'])));
     }
 
     /**
