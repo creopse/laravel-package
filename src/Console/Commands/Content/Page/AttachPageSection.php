@@ -22,7 +22,7 @@ class AttachPageSection extends CreopseCommand
         {--data= : JSON for this instance\'s data, inline or @path/to/file.json}
         {--settings= : JSON for this instance\'s settings, inline or @path/to/file.json}
         {--source-page= : Name of another page to source this section instance\'s data from}
-        {--source-link-id=default : Link ID of the section instance on the source page}';
+        {--source-link-id=default : Link ID of the section instance on the source page, ignored without --source-page}';
 
     /**
      * The console command description.
@@ -81,7 +81,9 @@ class AttachPageSection extends CreopseCommand
             }
         }
 
+        // By default, an instance displays its own data.
         $sourcePageId = $page->id;
+        $sourceLinkId = $linkId;
         if ($this->option('source-page') !== null) {
             $sourcePage = Page::where('name', $this->option('source-page'))->first();
 
@@ -92,6 +94,7 @@ class AttachPageSection extends CreopseCommand
             }
 
             $sourcePageId = $sourcePage->id;
+            $sourceLinkId = $this->option('source-link-id');
         }
 
         $page->sections()->attach($section->id, [
@@ -100,7 +103,7 @@ class AttachPageSection extends CreopseCommand
             'data' => $data,
             'settings' => $settings,
             'data_source_page_id' => $sourcePageId,
-            'data_source_link_id' => $this->option('source-link-id'),
+            'data_source_link_id' => $sourceLinkId,
         ]);
 
         $this->info("[{$pageName}] Section '{$sectionName}' attached (link-id: {$linkId}).");
