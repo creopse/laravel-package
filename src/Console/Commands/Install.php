@@ -28,10 +28,13 @@ class Install extends CreopseCommand
     protected $description = 'Install creopse package';
 
     /**
-     * SHA-256 of the APP_KEY that earlier versions shipped in their .env
-     * template. It is public, so a site must never use it.
+     * SHA-256 of the APP_KEYs that earlier versions shipped in their .env
+     * templates. They are public, so a site must never use them.
      */
-    private const LEAKED_APP_KEY_HASH = '8592db0f1c3e26b8148057912c17123fa06d0808de88c0d036c8d5715690e171';
+    protected const LEAKED_APP_KEY_HASHES = [
+        'bc451d9fcc60344e0d746a06ba780d386ad24127fc3eb3174877ccdac5e555c3', // until June 2026
+        '8592db0f1c3e26b8148057912c17123fa06d0808de88c0d036c8d5715690e171', // since June 2026
+    ];
 
     /**
      * Execute the console command.
@@ -395,8 +398,8 @@ class Install extends CreopseCommand
         $current = $matches[1] ?? '';
 
         if ($current !== '') {
-            if (hash('sha256', $current) === self::LEAKED_APP_KEY_HASH) {
-                $this->error('This site uses the public APP_KEY shipped with earlier versions of Creopse. Run php artisan key:generate: users will have to sign in again, and data encrypted with the old key will be unreadable.');
+            if (in_array(hash('sha256', $current), static::LEAKED_APP_KEY_HASHES, true)) {
+                $this->error('This site uses a public APP_KEY shipped with earlier versions of Creopse. Run php artisan key:generate: users will have to sign in again, and data encrypted with the old key will be unreadable.');
             }
 
             return;

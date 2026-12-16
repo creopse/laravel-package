@@ -10,6 +10,12 @@ use Illuminate\Support\ServiceProvider;
  */
 class InstallWithoutProcesses extends Install
 {
+    // Stand-ins: the real keys must not be written anywhere
+    protected const LEAKED_APP_KEY_HASHES = [
+        '0cec38898d02ef26ef01a69c98fb9fb7febd853ba7872abc24c1e8a93a92429e',
+        'b103752ec02150ad6abbd7aa119b8de19b3cc449e08a83fda4b2730639d5bc07',
+    ];
+
     /** @var array<int, string> */
     public static array $ran = [];
 
@@ -131,4 +137,20 @@ it('keeps every existing file with --no-force', function () {
         ->and(File::exists(database_path('migrations/2026_01_01_000000_mine.php')))->toBeTrue()
         ->and(File::exists(config_path('creopse.php')))->toBeTrue()
         ->and(InstallWithoutProcesses::$ran)->toBe(['pnpm i']);
+});
+
+it('warns when the site uses one of the public keys, without replacing it', function (string $line) {
+    File::put(base_path('.env'), $line."\n");
+
+    $this->artisan('creopse:install', ['--no-force' => true])
+        ->expectsOutputToContain('public APP_KEY')
+        ->assertSuccessful();
+
+    expect(File::get(base_path('.env')))->toBe($line."\n");
+})->with(['APP_KEY=base64:first', 'APP_KEY="base64:second"']);
+
+it('does not warn about a key of its own', function () {
+    $this->artisan('creopse:install', ['--no-force' => true])
+        ->doesntExpectOutputToContain('public APP_KEY')
+        ->assertSuccessful();
 });
