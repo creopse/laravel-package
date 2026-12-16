@@ -170,6 +170,10 @@ class DynamicPageController extends Controller
                             'contentModelItem' => new ContentModelItemResource(
                                 $contentModelItem
                             ),
+                            'meta' => [
+                                'title' => implode(' - ', array_filter([$this->getContentItemTitle($contentModelItem), $appName])),
+                                'url' => $request->url(),
+                            ],
                         ]);
                     } else {
                         return $this->return404($request);
@@ -182,6 +186,34 @@ class DynamicPageController extends Controller
         }
 
         return $this->return404($request);
+    }
+
+    /**
+     * Get the title of a content item in the current locale: the field chosen as
+     * title in its content model, otherwise the title of the item itself.
+     */
+    private function getContentItemTitle(ContentModelItem $item): string
+    {
+        $titleFieldName = $item->contentModel?->title_field_name;
+        $index = $item->content_model_data['index'] ?? null;
+
+        $candidates = [
+            $titleFieldName && is_array($index) ? ($index[$titleFieldName] ?? null) : null,
+            $item->title,
+        ];
+
+        foreach ($candidates as $candidate) {
+            // Translated values are stored as JSON, the others as plain text
+            if (is_string($candidate)) {
+                $title = trim(is_array(json_decode($candidate, true)) ? Functions::trans($candidate) : $candidate);
+
+                if ($title !== '') {
+                    return $title;
+                }
+            }
+        }
+
+        return '';
     }
 
     private function return404(Request $request)
