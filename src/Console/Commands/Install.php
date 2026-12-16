@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Console\Commands;
 
+use Creopse\Creopse\Helpers\InstallationState;
 use Exception;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Exception\ProcessFailedException;
@@ -241,6 +242,15 @@ class Install extends CreopseCommand
             '--tag' => 'creopse-admin',
             '--force' => $force,
         ]);
+
+        // Open the configuration wizard. Created here only, and never shipped
+        // with the admin, so that republishing it cannot reopen the installer.
+        if (InstallationState::isCompleted()) {
+            $this->warn('This site is already installed, the configuration wizard stays closed.');
+        } else {
+            File::ensureDirectoryExists(dirname(InstallationState::lockPath()));
+            File::put(InstallationState::lockPath(), '');
+        }
 
         // Step 17: Publish agents skills
         $this->info('Publishing agents skills...');

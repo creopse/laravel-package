@@ -146,9 +146,19 @@ class CreopseServiceProvider extends ServiceProvider
         'installer',
     ];
 
-    public function boot(Router $router)
+    /**
+     * Override framework-owned configs that were pre-loaded before register().
+     *
+     * A cached configuration already holds the result. Running this again would
+     * even break it: .env is not loaded then, so every env() call in the package
+     * files returns its default and would replace the right cached value.
+     */
+    protected function applyPackageConfig(): void
     {
-        // Override framework-owned configs that were pre-loaded before register()
+        if ($this->app->configurationIsCached()) {
+            return;
+        }
+
         foreach ($this->configFiles as $config) {
             $configPath = __DIR__."/../config/{$config}.php";
             $userHasPublished = file_exists(config_path("{$config}.php"));
@@ -167,6 +177,11 @@ class CreopseServiceProvider extends ServiceProvider
                 );
             }
         }
+    }
+
+    public function boot(Router $router)
+    {
+        $this->applyPackageConfig();
 
         // Hook into the application's scheduler
         $this->app->booted(function () {
