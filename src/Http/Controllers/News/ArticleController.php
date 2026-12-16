@@ -16,7 +16,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Lang;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,22 +36,24 @@ class ArticleController extends Controller
         $status = $request->query('status');
         $query = $request->query('query');
         $tags = $request->query('tags');
+        $user = $request->user('sanctum');
 
         if ($pageSize) {
 
-            $newsArticles = NewsArticle::query();
+            $newsArticles = NewsArticle::visibleTo($user);
 
             if ($query) {
-                $newsArticles = $newsArticles
-                    ->where('title', 'like', '%'.$query.'%')
-                    ->orWhere('summary', 'like', '%'.$query.'%')
-                    ->orWhere('content', 'like', '%'.$query.'%');
+                $newsArticles = $newsArticles->where(function ($q) use ($query) {
+                    $q->where('title', 'like', '%'.$query.'%')
+                        ->orWhere('summary', 'like', '%'.$query.'%')
+                        ->orWhere('content', 'like', '%'.$query.'%');
+                });
             }
 
             if ($status && $status > 0) {
                 if ($status == 10) {
-                    $user = Auth::user();
-                    $newsArticles = $newsArticles->where('author_id', $user->id);
+                    // Articles of the caller, none for a guest
+                    $newsArticles = $newsArticles->where('author_id', $user->id ?? 0);
                 } else {
                     $newsArticles = $newsArticles->where('status', $status);
 
@@ -115,7 +116,7 @@ class ArticleController extends Controller
             ]);
         }
 
-        return $this->sendResponse(ArticleResource::collection(NewsArticle::all()->load(['categories:id,name,slug', 'tags:id,name,slug'])));
+        return $this->sendResponse(ArticleResource::collection(NewsArticle::visibleTo($user)->get()->load(['categories:id,name,slug', 'tags:id,name,slug'])));
     }
 
     /**
@@ -154,17 +155,17 @@ class ArticleController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function indexWithCategories()
+    public function indexWithCategories(Request $request)
     {
-        return $this->sendResponse(ArticleResource::collection(NewsArticle::all()->load(['categories'])));
+        return $this->sendResponse(ArticleResource::collection(NewsArticle::visibleTo($request->user('sanctum'))->get()->load(['categories'])));
     }
 
     /**
      * Display a listing of the resource.
      */
-    public function indexWithTags()
+    public function indexWithTags(Request $request)
     {
-        return $this->sendResponse(ArticleResource::collection(NewsArticle::all()->load(['tags'])));
+        return $this->sendResponse(ArticleResource::collection(NewsArticle::visibleTo($request->user('sanctum'))->get()->load(['tags'])));
     }
 
     /**
@@ -175,13 +176,13 @@ class ArticleController extends Controller
         if (is_null($limit)) {
             return $this->sendResponse(
                 ArticleResource::collection(
-                    NewsArticle::where('is_headline', true)->orderBy('created_at', 'desc')->get()->load(['categories:id,name,slug', 'tags:id,name,slug'])
+                    NewsArticle::published()->where('is_headline', true)->orderBy('created_at', 'desc')->get()->load(['categories:id,name,slug', 'tags:id,name,slug'])
                 )
             );
         } else {
             return $this->sendResponse(
                 ArticleResource::collection(
-                    NewsArticle::where('is_headline', true)->take($limit)->orderBy('created_at', 'desc')->get()->load(['categories:id,name,slug', 'tags:id,name,slug'])
+                    NewsArticle::published()->where('is_headline', true)->take($limit)->orderBy('created_at', 'desc')->get()->load(['categories:id,name,slug', 'tags:id,name,slug'])
                 )
             );
         }
@@ -240,8 +241,10 @@ class ArticleController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(NewsArticle $newsArticle)
+    public function show(Request $request, NewsArticle $newsArticle)
     {
+        abort_unless(NewsArticle::visibleTo($request->user('sanctum'))->whereKey($newsArticle->id)->exists(), 404);
+
         return $this->sendResponse(new ArticleResource($newsArticle->load(['categories', 'tags'])));
     }
 
@@ -250,7 +253,7 @@ class ArticleController extends Controller
      */
     public function showList(Request $request)
     {
-        $newsArticles = NewsArticle::whereIn('id', $request->input('ids') ?? [])->get();
+        $newsArticles = NewsArticle::visibleTo($request->user('sanctum'))->whereIn('id', $request->input('ids') ?? [])->get();
 
         return $this->sendResponse(ArticleResource::collection($newsArticles->load(['categories', 'tags'])));
     }
@@ -296,7 +299,7 @@ class ArticleController extends Controller
      */
     public function searchArticles(Request $request, string $query = '')
     {
-        $newsArticles = NewsArticle::where('title', 'like', '%'.$query.'%')->get();
+        $newsArticles = NewsArticle::visibleTo($request->user('sanctum'))->where('title', 'like', '%'.$query.'%')->get();
 
         return $this->sendResponse(ArticleResource::collection($newsArticles->load(['categories', 'tags'])));
     }

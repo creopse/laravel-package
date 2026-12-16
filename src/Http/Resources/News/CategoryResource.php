@@ -33,8 +33,8 @@ class CategoryResource extends JsonResource
             'articles' => $this->whenLoaded('articles', function () {
                 return ArticleResource::collection($this->articles->load(['categories:id,name,slug', 'tags:id,name,slug']));
             }),
-            'subCategories' => $this->whenLoaded('subCategories', function () {
-                return CategoryResource::collection($this->subCategories->load(['articles']));
+            'subCategories' => $this->whenLoaded('subCategories', function () use ($request) {
+                return CategoryResource::collection($this->subCategories->load(['articles' => fn ($query) => $query->visibleTo($request->user('sanctum'))]));
             }),
             'articlesCount' => $this->whenCounted('articles'),
             'subCategoriesCount' => $this->whenCounted('subCategories'),

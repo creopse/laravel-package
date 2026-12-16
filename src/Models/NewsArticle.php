@@ -2,8 +2,13 @@
 
 namespace Creopse\Creopse\Models;
 
+use Creopse\Creopse\Enums\NewsArticleStatus;
+use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Resources\UserResource;
+use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +40,51 @@ class NewsArticle extends Model implements Feedable
         'is_headline' => 'boolean',
         'allow_comments' => 'boolean',
     ];
+
+    /**
+     * Limit the query to the articles the public can read.
+     *
+     * @param  Builder<NewsArticle>  $query
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('status', NewsArticleStatus::PUBLISHED->value)
+            ->where(function ($q) {
+                $q->whereNull('published_at')->orWhere('published_at', '<=', Carbon::now());
+            });
+    }
+
+    /**
+     * Limit the query to the articles the given user can read. News and
+     * content editors read them all: the menu and section editors let them
+     * pick an article. Anyone else reads the published ones and their own.
+     *
+     * @param  Builder<NewsArticle>  $query
+     */
+    public function scopeVisibleTo(Builder $query, ?Authenticatable $user): void
+    {
+        if ($user instanceof Authorizable) {
+            foreach ([
+                PermissionList::MANAGE_NEWS,
+                PermissionList::CREATE_ARTICLE,
+                PermissionList::EDIT_ARTICLE,
+                PermissionList::DELETE_ARTICLE,
+                PermissionList::MANAGE_CONTENT,
+            ] as $permission) {
+                if ($user->can($permission->value)) {
+                    return;
+                }
+            }
+        }
+
+        $query->where(function ($q) use ($user) {
+            $q->where(fn ($published) => $published->published());
+
+            if ($user) {
+                $q->orWhere('author_id', $user->getAuthIdentifier());
+            }
+        });
+    }
 
     /**
      * @return BelongsToMany<NewsCategory, $this>
