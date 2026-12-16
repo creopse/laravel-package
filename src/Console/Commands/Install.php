@@ -221,10 +221,7 @@ class Install extends CreopseCommand
 
         // Step 16: Publish admin
         $this->info('Publishing creopse admin...');
-        $this->call('vendor:publish', [
-            '--tag' => 'creopse-admin',
-            '--force' => $force,
-        ]);
+        $this->publishAdmin($force);
 
         // Open the configuration wizard. Created here only, and never shipped
         // with the admin, so that republishing it cannot reopen the installer.
@@ -365,6 +362,34 @@ class Install extends CreopseCommand
             } catch (Exception $e) {
                 echo 'Error: '.$e->getMessage();
             }
+        }
+    }
+
+    /**
+     * Publish the admin panel, keeping the settings a site already has there.
+     *
+     * public/creopse is ignored by git: an API URL put back to the example
+     * domain would break the admin panel without showing in any diff.
+     */
+    private function publishAdmin(bool $force): void
+    {
+        $settings = [];
+
+        foreach (['config.jsonc', '.htaccess'] as $file) {
+            $path = public_path("creopse/{$file}");
+
+            if (File::exists($path)) {
+                $settings[$path] = File::get($path);
+            }
+        }
+
+        $this->call('vendor:publish', [
+            '--tag' => 'creopse-admin',
+            '--force' => $force,
+        ]);
+
+        foreach ($settings as $path => $content) {
+            File::put($path, $content);
         }
     }
 

@@ -1,0 +1,79 @@
+# Changelog
+
+## 0.2.0
+
+This release mostly closes security holes. Several fixes change what sites and API clients receive, so it is not installed by a plain `composer update` on a site that requires `^0.1`: read the steps below, then change the version yourself.
+
+### Upgrading from 0.1
+
+1. Commit or back up the site and its database. `creopse:install` deletes and replaces `resources/`, `routes/api.php`, `routes/web.php`, `database/migrations` and `database/seeders`, and overwrites the other files the package provides, such as `config/`, `app/Models` and `package.json`.
+2. Update the package, its files and the database:
+
+   ```bash
+   composer require "creopse/creopse:^0.2" -W
+   php artisan creopse:install -t vue   # or -t react
+   php artisan migrate
+   ```
+
+3. Compare with your last commit, put back your own changes, then build the site. With `--no-force`, no existing file is replaced: the admin panel is then not updated either, and has to be published separately with `php artisan vendor:publish --tag=creopse-admin --force`, which resets `public/creopse/config.jsonc`.
+4. Check the points of the next section.
+
+### Check after upgrading
+
+- **Application key.** Earlier versions installed the same public `APP_KEY` on every site. If `creopse:install` reports it, run `php artisan key:generate --force`, then `php artisan config:cache` if the configuration is cached. Users are signed out, and data encrypted with the old key becomes unreadable.
+- **Sign-up on the site is off by default.** If visitors create accounts (form, Google, Apple or phone), turn on sign-up for sites in the settings of the admin panel. The public setting `allowRegistration` is now `allowAdminRegistration`.
+- **CORS.** Without `SANCTUM_STATEFUL_DOMAINS`, only `APP_URL` and `ADMIN_URL` may call the API from a browser. Set it if another domain does.
+- **Google, Apple and phone sign-in** only answer once configured: `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, or the Twilio credentials. Wassa SMS is no longer supported.
+- **Section data.** Instances attached with the wrong data source by earlier versions are not corrected: use `creopse page set-section-source`.
+
+### Changes for API clients
+
+- Writing content, news, media, newsletters, settings and plugins, sending e-mail and SMS, and reading statistics or other users' data now require the matching permission. Being signed in is no longer enough.
+- A disabled or pending account is refused on every authenticated route (`403 auth/user_disabled`).
+- Query parameters now work on plain GET requests. A call that sends `pageSize` receives the paginated response (`items` and `meta`) instead of the full list, and filters apply.
+- Public news endpoints no longer return drafts or scheduled articles, nor inactive comments.
+- Comment e-mails are no longer public, and authors and publishers only expose their id, username, names and avatar.
+- Failed sign-ins all answer `auth/invalid_credentials`. A request for a reset link or a phone code answers the same way whether the account exists or not.
+- `/auth/edit-email` requires `current_password`. A password change signs out the other sessions, and a reset signs out all of them.
+- `PUT /users/self/{id}` only changes profile fields.
+- Unknown pages answer 404 instead of 200.
+- Uploads of PHP, CGI scripts, `.htaccess` and HTML files are refused.
+- API errors no longer contain exception details, even with `APP_DEBUG=true`.
+
+### Security
+
+- Any signed-in account could install a plugin, and so run code on the server.
+- Any account could make itself super administrator, or give permissions to its own role.
+- Any account could read all users, manage the site's files and settings, and send messages from the site.
+- The installer could be reopened on an installed site, including the routes that rewrite `.env`.
+- Visitors could publish a comment under someone else's name, and edit submitted content without moderation.
+- E-mail verification links were not checked.
+- Google and Apple sign-in matched existing accounts by unverified e-mail addresses.
+- Phone accounts are created only once the code is checked.
+- Sign-in, sign-up and password routes have their own rate limit.
+
+### Added
+
+- The main content of a page is grouped in a `<main>` element, with `@creopse/vue` 0.0.81 and `@creopse/react` 0.0.52.
+- Content pages have their own title.
+- `php artisan permissions:sync`, and permissions declared by plugins.
+- Separate settings for sign-up from the admin panel and from sites.
+
+### Fixed
+
+- Two content models sharing a slug no longer show each other's content.
+- A newly attached section shows its own data instead of the default instance's.
+- Section and content model commands refuse a structure the admin panel cannot display.
+- The package no longer overwrites a cached configuration with default values.
+- `creopse:install` keeps `.env`, `.npmrc`, `composer.json` and `README.md` on an existing project, and the API address of the admin panel (`public/creopse/config.jsonc`) when updating. It asks before replacing files, and `--no-force` no longer deletes anything.
+- Comment notifications are sent, and describe the right comment.
+- Creating, editing and deleting users works again for accounts with those permissions.
+
+### Admin panel
+
+- The visual editor keeps the edits when publishing fails, and only reports required fields that are really empty.
+- A notice tells when a page block is shared between pages.
+- When the server cannot be reached, the panel says so instead of opening the installer.
+- The current structure of a content model is shown.
+
+Laravel 11, 12 and 13 stay supported. Every Laravel 11 release now has a security advisory, so recent versions of Composer may refuse to install it.
