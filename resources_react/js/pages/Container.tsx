@@ -8,7 +8,7 @@ const Container: React.FC = () => {
     initializeData()
   }, [initializeData])
 
-  return <RootContainer />
+  return <RootContainer mainLandmark />
 }
 
 export default Container

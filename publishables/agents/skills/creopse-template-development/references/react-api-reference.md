@@ -361,11 +361,17 @@ interface StickyTopProps {
 
 Root container that renders the resolved page sections (`resolveSections`) and
 handles live editing (`postMessage` messages with the Creopse editor). Changes its
-`key` on every Inertia navigation. Used with no props.
+`key` on every Inertia navigation.
 
 ```tsx
 import { RootContainer } from '@creopse/react'
 ```
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `mainLandmark` | `boolean \| { header?: string[]; footer?: string[] }` | no | `false` | Wraps the sections between the header and the footer in `<main>`. |
+
+With `true`, the header is the section named `Header` and the footer the one named `Footer`. Pass an object for other names, e.g. `{ header: ['HeadBand', 'Header'], footer: ['Footer', 'LegalBar'] }`. The starter enables this option in `pages/Container.tsx`: section components must not render their own `<main>`.
 
 ---
 

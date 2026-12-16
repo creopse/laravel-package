@@ -35,7 +35,7 @@
       </div>
     </nav>
 
-    <main class="tw:container tw:mx-auto tw:px-4 tw:py-16">
+    <div class="tw:container tw:mx-auto tw:px-4 tw:py-16">
       <div class="tw:text-center">
         <h1 class="tw:text-4xl tw:font-bold tw:text-gray-900 tw:mb-8">
           {{ tr(contentData?.title) }}
@@ -58,7 +58,7 @@
           </div>
         </div>
       </div>
-    </main>
+    </div>
   </div>
 </template>
 

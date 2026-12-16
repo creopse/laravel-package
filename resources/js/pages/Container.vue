@@ -3,5 +3,5 @@
 </script>
 
 <template>
-  <RootContainer />
+  <RootContainer main-landmark />
 </template>
