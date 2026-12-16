@@ -2,6 +2,7 @@
 
 use Creopse\Creopse\Enums\PermalinkContentType;
 use Creopse\Creopse\Http\Controllers\DynamicPageController;
+use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\Page;
@@ -57,4 +58,36 @@ it('shows the item of the content model of the permalink', function () {
 
 it('answers 404 when a page does not exist', function () {
     $this->get('/nowhere')->assertNotFound()->assertJsonPath('component', 'NotFound');
+});
+
+it('gives the title of the item to the page', function () {
+    AppInformation::updateOrCreate(['key' => 'name'], ['value' => 'Acme']);
+    contentItem($this->legal, 'SSH terms', 'ssh');
+
+    $this->get('/legal/ssh')
+        ->assertOk()
+        ->assertJsonPath('props.meta.title', 'SSH terms - Acme')
+        ->assertJsonPath('props.meta.url', url('/legal/ssh'));
+});
+
+it('prefers the title field of the content model, in the current locale', function () {
+    AppInformation::updateOrCreate(['key' => 'name'], ['value' => 'Acme']);
+    app()->setLocale('fr');
+    $this->legal->update(['title_field_name' => 'heading']);
+
+    $item = contentItem($this->legal, 'Internal name', 'ssh');
+    $item->update(['content_model_data' => ['index' => [
+        'slug' => 'ssh',
+        'heading' => json_encode(['en' => 'SSH terms', 'fr' => 'Conditions SSH']),
+    ]]]);
+
+    $this->get('/legal/ssh')->assertOk()->assertJsonPath('props.meta.title', 'Conditions SSH - Acme');
+});
+
+it('falls back to the item title when the title field is empty', function () {
+    AppInformation::updateOrCreate(['key' => 'name'], ['value' => 'Acme']);
+    $this->legal->update(['title_field_name' => 'heading']);
+    contentItem($this->legal, json_encode(['en' => 'SSH terms']), 'ssh');
+
+    $this->get('/legal/ssh')->assertOk()->assertJsonPath('props.meta.title', 'SSH terms - Acme');
 });
