@@ -101,6 +101,20 @@ it('keeps the files of the project when Creopse is already installed', function 
         ->and(InstallWithoutProcesses::$ran)->toBe(['pnpm i']);
 });
 
+it('keeps the settings of the admin panel when updating it', function () {
+    File::put(config_path('creopse.php'), '<?php return [];');
+    File::ensureDirectoryExists(public_path('creopse'));
+    File::put(public_path('creopse/config.jsonc'), '{"apiBaseUrl": "https://my-site.com"}');
+    File::put(public_path('creopse/.htaccess'), '# mine');
+    File::put(public_path('creopse/index.html'), 'old admin');
+
+    $this->artisan('creopse:install', ['--no-interaction' => true])->assertSuccessful();
+
+    expect(File::get(public_path('creopse/config.jsonc')))->toContain('https://my-site.com')
+        ->and(File::get(public_path('creopse/.htaccess')))->toBe('# mine')
+        ->and(File::get(public_path('creopse/index.html')))->not->toBe('old admin');
+});
+
 it('changes nothing when the reinstallation is not confirmed', function () {
     File::put(config_path('creopse.php'), '<?php return [];');
 
