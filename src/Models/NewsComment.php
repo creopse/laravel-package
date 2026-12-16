@@ -2,6 +2,10 @@
 
 namespace Creopse\Creopse\Models;
 
+use Creopse\Creopse\Enums\PermissionList;
+use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,5 +42,44 @@ class NewsComment extends Model
     public function article(): BelongsTo
     {
         return $this->belongsTo(NewsArticle::class, 'article_id');
+    }
+
+    /**
+     * Moderators read every comment and the e-mail of its author.
+     */
+    public static function canModerate(?Authenticatable $user): bool
+    {
+        return $user instanceof Authorizable && $user->can(PermissionList::MANAGE_NEWS->value);
+    }
+
+    /**
+     * Limit the query to the comments the given user can read: the active
+     * ones and their own, or all of them for a moderator.
+     *
+     * @param  Builder<NewsComment>  $query
+     */
+    public function scopeVisibleTo(Builder $query, ?Authenticatable $user): void
+    {
+        if (self::canModerate($user)) {
+            return;
+        }
+
+        $query->where(function ($q) use ($user) {
+            $q->where('is_active', true);
+
+            if ($user) {
+                $q->orWhere('author_id', $user->getAuthIdentifier());
+            }
+        });
+    }
+
+    public function isVisibleTo(?Authenticatable $user): bool
+    {
+        return $this->is_active || $this->isEmailVisibleTo($user);
+    }
+
+    public function isEmailVisibleTo(?Authenticatable $user): bool
+    {
+        return ($user && $this->author_id === $user->getAuthIdentifier()) || self::canModerate($user);
     }
 }

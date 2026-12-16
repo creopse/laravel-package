@@ -2,7 +2,9 @@
 
 namespace Creopse\Creopse\Http\Resources\News;
 
-use Creopse\Creopse\Http\Resources\UserResource;
+use Creopse\Creopse\Http\Resources\PublicUserResource;
+use Creopse\Creopse\Models\NewsComment;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -28,11 +30,11 @@ class ArticleResource extends JsonResource
             'isHeadline' => $this->is_headline,
             'status' => $this->status,
             'publishedAt' => $this->published_at,
-            'publisher' => new UserResource(
+            'publisher' => new PublicUserResource(
                 $this->publisher
             ),
             'publisherId' => $this->publisher_id,
-            'author' => new UserResource($this->author),
+            'author' => new PublicUserResource($this->author),
             'authorId' => $this->author_id,
             'createdAt' => $this->created_at,
             'updatedAt' => $this->updated_at,
@@ -44,10 +46,24 @@ class ArticleResource extends JsonResource
                 return TagResource::collection($this->tags);
             }),
             'tagsCount' => $this->whenCounted('tags'),
-            'comments' => $this->whenLoaded('comments', function () {
-                return CommentResource::collection($this->comments->sortBy('created_at'));
+            'comments' => $this->whenLoaded('comments', function () use ($request) {
+                return CommentResource::collection($this->visibleComments($request)->sortBy('created_at'));
             }),
-            'commentsCount' => $this->whenCounted('comments'),
+            'commentsCount' => $this->whenCounted('comments', fn ($count) => $this->resource->relationLoaded('comments')
+                ? $this->visibleComments($request)->count()
+                : $count),
         ];
+    }
+
+    /**
+     * The loaded comments that the caller can read.
+     *
+     * @return Collection<int, NewsComment>
+     */
+    private function visibleComments(Request $request): Collection
+    {
+        $user = $request->user('sanctum');
+
+        return $this->comments->filter(fn (NewsComment $comment) => $comment->isVisibleTo($user));
     }
 }

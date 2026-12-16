@@ -23,12 +23,18 @@ class CommentController extends Controller
 
         if ($pageSize) {
 
-            $newsComments = NewsComment::query();
+            $newsComments = NewsComment::visibleTo($request->user('sanctum'));
 
             if ($query) {
-                $newsComments = $newsComments->where('name', 'like', '%'.$query.'%')
-                    ->orWhere('email', 'like', '%'.$query.'%')
-                    ->orWhere('content', 'like', '%'.$query.'%');
+                $newsComments = $newsComments->where(function ($q) use ($query, $request) {
+                    $q->where('name', 'like', '%'.$query.'%')
+                        ->orWhere('content', 'like', '%'.$query.'%');
+
+                    // Matching on a hidden e-mail would let anyone guess it.
+                    if (NewsComment::canModerate($request->user('sanctum'))) {
+                        $q->orWhere('email', 'like', '%'.$query.'%');
+                    }
+                });
             }
 
             $newsComments = $newsComments->with(['article' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->latest()->paginate($pageSize);
@@ -50,7 +56,7 @@ class CommentController extends Controller
             ]);
         }
 
-        return $this->sendResponse(CommentResource::collection(NewsComment::all()));
+        return $this->sendResponse(CommentResource::collection(NewsComment::visibleTo($request->user('sanctum'))->get()));
     }
 
     /**
@@ -85,8 +91,10 @@ class CommentController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(NewsComment $newsComment)
+    public function show(Request $request, NewsComment $newsComment)
     {
+        abort_unless($newsComment->isVisibleTo($request->user('sanctum')), 404);
+
         return $this->sendResponse(new CommentResource($newsComment));
     }
 

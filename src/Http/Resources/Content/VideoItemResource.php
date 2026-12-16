@@ -2,7 +2,7 @@
 
 namespace Creopse\Creopse\Http\Resources\Content;
 
-use Creopse\Creopse\Http\Resources\UserResource;
+use Creopse\Creopse\Http\Resources\PublicUserResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,7 +29,7 @@ class VideoItemResource extends JsonResource
             'isVisible' => $this->is_visible,
             'userMetadata' => $this->user_metadata,
             'categories' => VideoCategoryResource::collection($this->categories),
-            'publisher' => new UserResource(
+            'publisher' => new PublicUserResource(
                 $this->publisher
             ),
             'publisherId' => $this->publisher_id,
