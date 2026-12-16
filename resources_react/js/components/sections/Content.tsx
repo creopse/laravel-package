@@ -40,7 +40,7 @@ const Content: React.FC<SectionProps> = (props) => {
           </div>
         </nav>
 
-        <main className="tw:container tw:mx-auto tw:px-4 tw:py-16">
+        <div className="tw:container tw:mx-auto tw:px-4 tw:py-16">
           <div className="tw:text-center">
             <h1 className="tw:mb-8 tw:text-4xl tw:font-bold tw:text-gray-900">{tr(contentData?.title)}</h1>
 
@@ -66,7 +66,7 @@ const Content: React.FC<SectionProps> = (props) => {
               )}
             </div>
           </div>
-        </main>
+        </div>
       </div>
     </StyledDiv>
   )

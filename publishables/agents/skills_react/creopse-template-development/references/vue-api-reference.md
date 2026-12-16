@@ -278,7 +278,13 @@ Components exported by name and/or registered globally by the plugin.
 
 Root container that renders the page's sections. Generates a unique key on every Inertia navigation. In edit mode (iframe), it handles live preview (section selection, navigation locking, synchronization via `postMessage`).
 
-No public props. Renders `<Core>`, which iterates over `getFinalPageSections(props)` and dynamically mounts section components with the props: `data`, `settings`, `section-key`, `metadata`.
+Renders `<Core>`, which iterates over `getFinalPageSections(props)` and dynamically mounts section components with the props: `data`, `settings`, `section-key`, `metadata`.
+
+| Prop | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `mainLandmark` | `boolean \| { header?: string[]; footer?: string[] }` | no | `false` | Wraps the sections between the header and the footer in `<main>`. |
+
+With `true`, the header is the section named `Header` and the footer the one named `Footer`. Pass an object for other names, e.g. `{ header: ['HeadBand', 'Header'], footer: ['Footer', 'LegalBar'] }`. The starter enables this option in `pages/Container.vue`: section components must not render their own `<main>`.
 
 ### `Image`
 
