@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Console\Commands;
 
+use Creopse\Creopse\Helpers\StructureValidator;
 use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
@@ -97,6 +98,47 @@ abstract class CreopseCommand extends Command
         }
 
         return $decoded;
+    }
+
+    /**
+     * Resolve a --data-structure or --settings-structure option, and check
+     * that the admin can display it. Returns null with the errors printed if
+     * it cannot — callers must check $this->option($option) !== null to
+     * distinguish "not provided" from "invalid".
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function resolveStructureOption(string $option): ?array
+    {
+        $structure = $this->resolveJsonOption($option);
+
+        if ($structure === null) {
+            return null;
+        }
+
+        $hasIndex = $option === 'data-structure';
+
+        // A plain list of fields can only mean the single fields
+        if ($hasIndex && $structure !== [] && array_is_list($structure)) {
+            $structure = ['index' => $structure];
+            $this->line("[--{$option}] List of fields saved under the \"index\" key.");
+        }
+
+        $errors = StructureValidator::errors($structure, $hasIndex);
+
+        foreach ($errors as $error) {
+            $this->error("[--{$option}] {$error}");
+        }
+
+        if ($errors !== []) {
+            $this->line($hasIndex
+                ? 'Expected: {"index": [{"key": "title", "type": "i18n-text", "label": "Title"}], "features": {"key": "features", "title": "Features", "items": [...]}}'
+                : 'Expected: {"layout": {"key": "layout", "title": "Layout", "items": [{"key": "dark", "type": "switch", "label": "Dark"}]}}');
+
+            return null;
+        }
+
+        return $structure;
     }
 
     /**

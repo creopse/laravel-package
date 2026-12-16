@@ -67,7 +67,7 @@ class MakeContentModel extends CreopseCommand
 
         $dataStructure = null;
         if ($this->option('data-structure') !== null) {
-            $dataStructure = $this->resolveJsonOption('data-structure');
+            $dataStructure = $this->resolveStructureOption('data-structure');
             if ($dataStructure === null) {
                 return self::FAILURE;
             }
@@ -81,9 +81,11 @@ class MakeContentModel extends CreopseCommand
             }
         }
 
+        $defaultTitle = ['en' => $name, 'fr' => $name];
+
         $contentModel = ContentModel::create([
             'name' => $name,
-            'title' => $this->mergeLocalizedOption(['en' => $name, 'fr' => $name], 'title'),
+            'title' => $this->mergeLocalizedOption($defaultTitle, 'title') ?? json_encode($defaultTitle, JSON_UNESCAPED_UNICODE),
             'description' => $this->mergeLocalizedOption([], 'description'),
             'image' => $this->option('image'),
             'data_structure' => $dataStructure,

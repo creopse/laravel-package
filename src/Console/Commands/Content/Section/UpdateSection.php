@@ -56,10 +56,15 @@ class UpdateSection extends CreopseCommand
         }
 
         foreach (['data-structure' => 'data_structure', 'settings-structure' => 'settings_structure'] as $option => $column) {
-            $json = $this->resolveJsonOption($option);
-            if ($json !== null) {
-                $payload[$column] = $json;
+            if ($this->option($option) === null) {
+                continue;
             }
+
+            $structure = $this->resolveStructureOption($option);
+            if ($structure === null) {
+                return self::FAILURE;
+            }
+            $payload[$column] = $structure;
         }
 
         if (empty($payload)) {

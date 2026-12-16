@@ -47,10 +47,24 @@ class MakeSection extends CreopseCommand
             return self::FAILURE;
         }
 
+        // Checked first: an invalid structure must not leave a half-created section
+        $structures = [];
+        foreach (['data-structure' => 'data_structure', 'settings-structure' => 'settings_structure'] as $option => $column) {
+            if ($this->option($option) === null) {
+                continue;
+            }
+
+            $structure = $this->resolveStructureOption($option);
+            if ($structure === null) {
+                return self::FAILURE;
+            }
+            $structures[$column] = $structure;
+        }
+
         $frontendFramework = $this->detectFrontendFramework($this);
 
         foreach ($names as $name) {
-            $this->processSection($name, $frontendFramework, count($names) === 1);
+            $this->processSection($name, $frontendFramework, count($names) === 1, $structures);
         }
 
         $this->info('Section creation process completed.');
@@ -79,13 +93,15 @@ class MakeSection extends CreopseCommand
 
     /**
      * Process a single section: create the component file and the database entry.
+     *
+     * @param  array<string, array<string, mixed>>  $structures
      */
-    private function processSection(string $name, string $frontendFramework, bool $applyOptions): void
+    private function processSection(string $name, string $frontendFramework, bool $applyOptions, array $structures): void
     {
         $argName = Functions::strToPascalCase($name);
 
         $this->createComponentFile($argName, $frontendFramework);
-        $this->createDatabaseEntry($argName, $name, $applyOptions);
+        $this->createDatabaseEntry($argName, $name, $applyOptions, $structures);
     }
 
     /**
@@ -129,8 +145,10 @@ class MakeSection extends CreopseCommand
 
     /**
      * Create the section database entry if it does not already exist.
+     *
+     * @param  array<string, array<string, mixed>>  $structures
      */
-    private function createDatabaseEntry(string $argName, string $originalName, bool $applyOptions): void
+    private function createDatabaseEntry(string $argName, string $originalName, bool $applyOptions, array $structures): void
     {
         if (Section::where('name', $argName)->exists()) {
             $this->warn("[$argName] Section already exists in the database, skipping.");
@@ -138,24 +156,11 @@ class MakeSection extends CreopseCommand
             return;
         }
 
-        $attributes = [
+        Section::create([
             'name' => $argName,
             'title' => $this->buildTitlePayload($originalName, $applyOptions),
-        ];
-
-        if ($applyOptions) {
-            $dataStructure = $this->resolveJsonOption('data-structure');
-            if ($dataStructure !== null) {
-                $attributes['data_structure'] = $dataStructure;
-            }
-
-            $settingsStructure = $this->resolveJsonOption('settings-structure');
-            if ($settingsStructure !== null) {
-                $attributes['settings_structure'] = $settingsStructure;
-            }
-        }
-
-        Section::create($attributes);
+            ...$structures,
+        ]);
 
         $this->info("[$argName] Section added to the database successfully.");
     }

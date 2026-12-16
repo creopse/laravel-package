@@ -96,7 +96,7 @@ Don't use `user-data`/`user-editable` for catalog content even if an admin needs
 
 ```
 .creopse/content-models/<ModelName>/
-├── data-structure.json     # field structure (singletons only, same format as a section's data.json)
+├── data-structure.json     # field structure ({"index": [...]}, same format as a section's)
 └── items/
     └── <item-slug>.json    # one fake data file per item, ready for item-add --data
 ```

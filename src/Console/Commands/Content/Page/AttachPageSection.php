@@ -61,6 +61,7 @@ class AttachPageSection extends CreopseCommand
 
         if ($exists) {
             $this->warn("[{$pageName}] Section '{$sectionName}' with link-id '{$linkId}' is already attached, skipping.");
+            $this->line('To change its data or settings, use creopse:update-page-section-content. To add another instance, pass a different --link-id.');
 
             return self::FAILURE;
         }
