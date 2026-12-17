@@ -51,7 +51,7 @@
         "vitest": "^3.2.4"
     },
     "dependencies": {
-        "@arkn/react-icon-picker": "^1.0.0",
+        "@arkn/react-icon-picker": "^1.0.2",
         "@creopse/cli": "^0.0.18",
         "@creopse/react": "^0.0.52",
         "@creopse/utils": "^0.3.0",
