@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.1
+
+### Upgrading from 0.2.0
+
+There is no migration. Running `creopse:install` again is not needed: update the package and the admin panel, then put back the settings of the panel, which publishing replaces.
+
+```bash
+composer update creopse/creopse
+cp public/creopse/config.jsonc public/creopse/.htaccess /tmp/
+php artisan vendor:publish --tag=creopse-admin --force
+cp /tmp/config.jsonc /tmp/.htaccess public/creopse/
+```
+
+Then update the icon picker of the site and build it: `pnpm update vue3-icon-picker@^1.0.2`, or `pnpm update @arkn/react-icon-picker@^1.0.2` with React.
+
+### Fixed
+
+- Outline icons given as raw SVG (`fill="none"`) are no longer painted solid black, in the admin panel and on sites.
+
 ## 0.2.0
 
 This release mostly closes security holes. Several fixes change what sites and API clients receive, so it is not installed by a plain `composer update` on a site that requires `^0.1`: read the steps below, then change the version yourself.

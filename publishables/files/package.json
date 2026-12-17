@@ -64,7 +64,7 @@
         "typescript": "^5.2.2",
         "vite": "^8.0.0",
         "vue": "^3.5.13",
-        "vue3-icon-picker": "^1.0.0"
+        "vue3-icon-picker": "^1.0.2"
     },
     "optionalDependencies": {
         "@rollup/rollup-linux-x64-gnu": "4.9.5",
