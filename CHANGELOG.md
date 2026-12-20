@@ -1,10 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.2.3
 
-### Upgrading
+### Upgrading from 0.2.2
 
-On Apache, replace `public/creopse/.htaccess` with the new one instead of putting the old one back after publishing the admin panel. If the site redirects to HTTPS from this file, use `public/creopse/htaccess-https`, renamed to `.htaccess`.
+There is no migration. Running `creopse:install` again is not needed: update the package and the admin panel, then put back the configuration of the panel, which publishing replaces.
+
+```bash
+composer update creopse/creopse
+cp public/creopse/config.jsonc public/creopse/.htaccess /tmp/
+php artisan vendor:publish --tag=creopse-admin --force
+cp /tmp/config.jsonc public/creopse/
+```
+
+This time, keep the new `public/creopse/.htaccess`: on Apache, it holds the fix below. If yours redirected to HTTPS or had rules of your own, add them again from the copy in `/tmp`. The file `public/creopse/htaccess-https` has the new rules with the redirection to HTTPS: to use it, copy it over `.htaccess`.
+
+Plugins that use the editor or the media picker should be rebuilt with `@creopse/bridge` 0.3.1.
 
 ### Fixed
 
