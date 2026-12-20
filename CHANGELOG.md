@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.2
+
+### Upgrading from 0.2.1
+
+There is no migration. Running `creopse:install` again is not needed: update the package and the admin panel, then put back the settings of the panel, which publishing replaces.
+
+```bash
+composer update creopse/creopse
+cp public/creopse/config.jsonc public/creopse/.htaccess /tmp/
+php artisan vendor:publish --tag=creopse-admin --force
+cp /tmp/config.jsonc /tmp/.htaccess public/creopse/
+```
+
+### Changed
+
+- The admin panel now shares `@ckeditor/ckeditor5-vue` 9 with plugins. Plugins that use the editor should be rebuilt with `@creopse/bridge` 0.3 and CKEditor 49.
+
+### Fixed
+
+- A rich text editor that crashes is still rebuilt with its content, now that CKEditor no longer restarts it itself.
+
 ## 0.2.1
 
 ### Upgrading from 0.2.0
