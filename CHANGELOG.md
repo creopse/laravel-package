@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Upgrading
+
+On Apache, replace `public/creopse/.htaccess` with the new one instead of putting the old one back after publishing the admin panel. If the site redirects to HTTPS from this file, use `public/creopse/htaccess-https`, renamed to `.htaccess`.
+
+### Fixed
+
+- On Apache, the plugins page of the admin panel no longer answers with an error once a plugin is installed, and the address of any page of the panel can be opened directly.
+
 ## 0.2.2
 
 ### Upgrading from 0.2.1

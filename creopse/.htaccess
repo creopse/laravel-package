@@ -1,5 +1,11 @@
-RewriteEngine on
-RewriteBase /
+RewriteEngine On
+# Serve the panel for any address that is not a file. The target is relative: the panel may be in a subfolder.
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule . /index.html [L]
+RewriteRule . index.html [L]
+
+# /plugins is both a page of the panel and a real folder: do not redirect it to the folder.
+<IfModule mod_dir.c>
+    <If "%{REQUEST_URI} =~ m#/plugins(/|$)#">
+        DirectorySlash Off
+    </If>
+</IfModule>
