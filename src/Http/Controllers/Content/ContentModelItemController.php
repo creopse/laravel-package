@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Http\Controllers\Content;
 
 use Creopse\Creopse\Enums\ContentModel\AccessScope;
 use Creopse\Creopse\Enums\ContentModel\ItemCreatorType;
+use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Events\Content\UserEntryEvent;
 use Creopse\Creopse\Http\Controllers\Controller;
@@ -34,7 +35,7 @@ class ContentModelItemController extends Controller
             $sortBy = $this->queryParameter($request, 'sortBy');
             $sortDirection = strtolower($this->queryParameter($request, 'sortDirection', 'asc'));
 
-            $items = ContentModelItem::query();
+            $items = ContentModelItem::visibleTo($request->user('sanctum'));
 
             if ($contentModelId) {
                 $items = $items->where('content_model_id', $contentModelId);
@@ -193,7 +194,9 @@ class ContentModelItemController extends Controller
                 'is_active' => false,
                 'content_model_id' => $contentModel->id,
                 'created_by_type' => ItemCreatorType::USER->value,
-                'created_by' => $request->input('created_by'),
+                // SEC: the author can read, edit and delete the item, so it
+                // is the caller (null for a guest), never the request input.
+                'created_by' => $request->user('sanctum')?->getAuthIdentifier(),
             ]);
 
             event(new UserEntryEvent($contentModel->id));
@@ -215,8 +218,10 @@ class ContentModelItemController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(ContentModelItem $contentModelItem)
+    public function show(Request $request, ContentModelItem $contentModelItem)
     {
+        abort_unless($contentModelItem->isVisibleTo($request->user('sanctum')), 404);
+
         return $this->sendResponse(new ContentModelItemResource($contentModelItem));
     }
 
@@ -323,6 +328,21 @@ class ContentModelItemController extends Controller
     }
 
     /**
+     * SEC: anyone used to be able to change or delete what others submitted.
+     * An item sent by a guest has no author to recognize, so only content
+     * managers can change it afterwards.
+     */
+    private function rejectUnlessSubmitter(Request $request, ContentModelItem $contentModelItem): void
+    {
+        $user = $request->user('sanctum');
+
+        abort_unless(
+            $contentModelItem->isSubmittedBy($user) || $user?->can(PermissionList::MANAGE_CONTENT->value),
+            403
+        );
+    }
+
+    /**
      * Update the specified resource in storage by user.
      */
     public function updateUserItem(Request $request, ContentModelItem $contentModelItem)
@@ -330,8 +350,9 @@ class ContentModelItemController extends Controller
         $contentModel = ContentModel::where('id', $contentModelItem->content_model_id)->first();
 
         if ($contentModel && $contentModel->access_scope == AccessScope::USER_EDITABLE->value) {
-            // SEC: this route is public - open mass assignment let an
-            // anonymous caller flip is_active to bypass moderation, spoof
+            $this->rejectUnlessSubmitter($request, $contentModelItem);
+
+            // SEC: open mass assignment let a caller flip is_active to bypass moderation, spoof
             // created_by_type/created_by, or reassign content_model_id to
             // move the item into a different (possibly internal) content
             // model after this very check had already passed.
@@ -403,11 +424,12 @@ class ContentModelItemController extends Controller
     /**
      * Remove the specified resource from storage by user.
      */
-    public function destroyUserItem(ContentModelItem $contentModelItem)
+    public function destroyUserItem(Request $request, ContentModelItem $contentModelItem)
     {
         $contentModel = ContentModel::where('id', $contentModelItem->content_model_id)->first();
 
         if ($contentModel && $contentModel->access_scope == AccessScope::USER_EDITABLE->value) {
+            $this->rejectUnlessSubmitter($request, $contentModelItem);
 
             $contentModelItem->delete();
 

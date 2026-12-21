@@ -379,17 +379,17 @@ class ArticleController extends Controller
      */
     public function showArticleDetails(Request $request, NewsArticle $newsArticle)
     {
+        abort_unless(NewsArticle::published()->whereKey($newsArticle->getKey())->exists(), 404);
+
         $appNameItem = AppInformation::where('key', 'name')->first();
         $appName = $appNameItem ? $appNameItem->value : config('app.name');
 
         return Inertia::render('details/Article', [
-            'article' => $newsArticle->status === NewsArticleStatus::PUBLISHED->value && (is_null($newsArticle->published_at) || $newsArticle->published_at <= Carbon::now())
-                ? (new ArticleResource(
-                    $newsArticle
-                        ->load(['categories', 'tags', 'comments'])
-                        ->loadCount(['categories', 'tags', 'comments'])
-                ))
-                : null,
+            'article' => new ArticleResource(
+                $newsArticle
+                    ->load(['categories', 'tags', 'comments'])
+                    ->loadCount(['categories', 'tags', 'comments'])
+            ),
             'meta' => [
                 'title' => Functions::trans($newsArticle->title).' - '.$appName,
                 'description' => Functions::trans($newsArticle->summary),

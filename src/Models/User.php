@@ -65,6 +65,14 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
     use CanResetPasswordTrait, HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes;
 
     /**
+     * The only attributes to keep when a user is serialized as the author of
+     * something anyone can read. See also PublicUserResource.
+     *
+     * @var array<int, string>
+     */
+    public const PUBLIC_ATTRIBUTES = ['id', 'avatar', 'username', 'lastname', 'firstname'];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var array<int, string>

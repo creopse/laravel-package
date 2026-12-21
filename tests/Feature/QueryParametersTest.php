@@ -3,11 +3,19 @@
 // getJson() sends a JSON content type, which makes ConvertRequestToSnakeCase
 // skip the query string. get() is what fetch() or curl send.
 
+use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\MenuLocation;
+use Creopse\Creopse\Models\User;
+use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
+    // Only content editors read the inactive items
+    $editor = User::factory()->create();
+    $editor->givePermissionTo(PermissionList::MANAGE_CONTENT->value);
+    Sanctum::actingAs($editor, ['*']);
+
     $this->guides = ContentModel::create(['name' => 'guides', 'title' => 'Guides']);
     $this->legal = ContentModel::create(['name' => 'legal', 'title' => 'Legal']);
 

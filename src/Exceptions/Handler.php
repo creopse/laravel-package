@@ -2,7 +2,6 @@
 
 namespace Creopse\Creopse\Exceptions;
 
-use Creopse\Creopse\Enums\ContentType;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Resources\Ads\AdIdentifierResource;
 use Creopse\Creopse\Http\Resources\Ads\AdResource;
@@ -85,25 +84,7 @@ class Handler extends ExceptionHandler
                     ),
                     'menus' => MenuResource::collection(
                         Menu::all()->load(['items'])
-                            ->each(function ($menu) {
-                                $menu->items->transform(function ($item) {
-                                    if ($item->content_type && $item->content_id) {
-                                        try {
-                                            $contentType = ContentType::from($item->content_type);
-                                            $modelClass = $contentType->getModelClass();
-
-                                            if (class_exists($modelClass)) {
-                                                $item->setAttribute('content', $modelClass::find($item->content_id));
-                                            }
-                                        } catch (\ValueError $e) {
-                                            // Handle invalid content_type gracefully
-                                            $item->setAttribute('content', null);
-                                        }
-                                    }
-
-                                    return $item;
-                                });
-                            })
+                            ->each(fn (Menu $menu) => $menu->items->each->loadContentFor($request->user('sanctum')))
                     ),
                     'menuLocations' => MenuLocationResource::collection(
                         MenuLocation::all()

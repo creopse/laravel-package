@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+There is no migration, and the admin panel does not change.
+
+### Check after upgrading
+
+- **Items of content models.** The API now gives inactive items only to content editors and, when signed in, to the user who submitted them. A site that showed inactive items to visitors no longer receives them: activate them.
+- **Items submitted by visitors.** `PUT` and `DELETE` on `/api/content-model/user-items/{id}` now answer 403 unless the caller submitted the item while signed in, or can manage content. An item sent without an account can only be changed from the admin panel. `created_by` is no longer read from the request: it is the signed-in user, if any.
+- **Authors of content items and menu contents.** Their e-mail, phone and other account data are no longer sent. The name and the avatar remain.
+
+### Security
+
+- Inactive items of content models, which include what visitors typed in the forms of the site, could be read, and those of user-editable models changed or deleted, by anyone.
+- A menu item leading to an unpublished article or an inactive item sent its whole content with every page of the site. Only its id is sent now.
+- The page of an unpublished article gave its title and summary. It now answers 404.
+
 ## 0.2.3
 
 ### Upgrading from 0.2.2

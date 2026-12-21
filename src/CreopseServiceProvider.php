@@ -65,7 +65,6 @@ use Creopse\Creopse\Console\Commands\Plugins\PluginMakeSeeder;
 use Creopse\Creopse\Console\Commands\ScheduledCommand;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
 use Creopse\Creopse\Database\Seeders\DatabaseSeeder;
-use Creopse\Creopse\Enums\ContentType;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Middleware\CaptureSessionMetadata;
 use Creopse\Creopse\Http\Middleware\CompressResponse;
@@ -234,25 +233,7 @@ class CreopseServiceProvider extends ServiceProvider
                         ),
                         'menus' => MenuResource::collection(
                             Menu::all()->load(['items'])
-                                ->each(function ($menu) {
-                                    $menu->items->transform(function ($item) {
-                                        if ($item->content_type && $item->content_id) {
-                                            try {
-                                                $contentType = ContentType::from($item->content_type);
-                                                $modelClass = $contentType->getModelClass();
-
-                                                if (class_exists($modelClass)) {
-                                                    $item->setAttribute('content', $modelClass::find($item->content_id));
-                                                }
-                                            } catch (\ValueError $e) {
-                                                // Handle invalid content_type gracefully
-                                                $item->setAttribute('content', null);
-                                            }
-                                        }
-
-                                        return $item;
-                                    });
-                                })
+                                ->each(fn (Menu $menu) => $menu->items->each->loadContentFor($request->user('sanctum')))
                         ),
                         'menuLocations' => MenuLocationResource::collection(
                             MenuLocation::all()
