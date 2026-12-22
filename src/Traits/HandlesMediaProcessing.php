@@ -3,9 +3,8 @@
 namespace Creopse\Creopse\Traits;
 
 use Creopse\Creopse\Enums\MediaFileType;
+use Creopse\Creopse\Services\ImageVariants;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
 use Symfony\Component\HttpFoundation\File\File as SymfonyFile;
 
@@ -81,10 +80,8 @@ trait HandlesMediaProcessing
                 $metadata['image_type'] = $imageMetadata[2];
             }
 
-            try {
-                $this->generateImageThumbnails($file->getRealPath(), $path);
-            } catch (\Exception $e) {
-                $warnings[] = "Image thumbnail generation failed: {$e->getMessage()}";
+            if ($error = app(ImageVariants::class)->generate($path)['error']) {
+                $warnings[] = "Image thumbnail generation failed: {$error}";
             }
         }
 
@@ -107,40 +104,11 @@ trait HandlesMediaProcessing
     }
 
     /**
-     * Generate resized thumbnails for an image, per config('thumbnail_sizes').
-     *
-     * Uses a manually instantiated Intervention ImageManager rather than the
-     * Image facade, to avoid resolving Laravel's own native Illuminate\Image
-     * facade — both packages register under an ambiguous 'image' accessor,
-     * and which one wins the container binding can differ between HTTP and
-     * console contexts.
-     */
-    private function generateImageThumbnails(string $localPath, string $storedPath): void
-    {
-        $sizes = config('thumbnail_sizes');
-        $manager = new ImageManager(new Driver);
-
-        foreach ($sizes as $sizeName => $dimensions) {
-            $resizedImage = $manager->read($localPath);
-            $resizedImage->scaleDown(width: $dimensions['width']);
-
-            $thumbnailPath = "thumbnails/{$sizeName}/".basename($storedPath);
-            $directory = dirname($thumbnailPath);
-
-            if (! Storage::disk('public')->exists($directory)) {
-                Storage::disk('public')->makeDirectory($directory);
-            }
-
-            $resizedImage->save(Storage::disk('public')->path($thumbnailPath));
-        }
-    }
-
-    /**
      * Generate a video thumbnail from the first second of the clip.
      */
     private function generateVideoThumbnail(string $storedPath): void
     {
-        $thumbnailPath = 'thumbnails/video/'.pathinfo($storedPath, PATHINFO_FILENAME).'.jpg';
+        $thumbnailPath = ImageVariants::videoThumbnailPath($storedPath);
 
         FFMpeg::fromDisk('public')
             ->open($storedPath)

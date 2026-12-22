@@ -7,14 +7,13 @@ use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Rules\SafeUpload;
+use Creopse\Creopse\Services\ImageVariants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
 
 class FileController extends Controller
@@ -50,30 +49,12 @@ class FileController extends Controller
         $fileType = MediaFileController::determineFileType($file);
 
         if ($fileType === MediaFileType::IMAGE) {
-            // Generate thumbnails
-            $sizes = config('thumbnail_sizes');
-            $manager = new ImageManager(new Driver);
-
-            try {
-                foreach ($sizes as $sizeName => $dimensions) {
-                    $resizedImage = $manager->read($file)->scaleDown(width: $dimensions['width']);
-
-                    $thumbnailPath = "thumbnails/{$sizeName}/".basename($path);
-                    // Storage::put($thumbnailPath, $resizedImage);
-                    $directory = dirname($thumbnailPath);
-                    if (! Storage::disk('public')->exists($directory)) {
-                        Storage::disk('public')->makeDirectory($directory);
-                    }
-                    $resizedImage->save(Storage::disk('public')->path($thumbnailPath));
-                }
-            } catch (\Exception $e) {
-                // Do nothing
-            }
+            app(ImageVariants::class)->generate($path);
         }
 
         if ($fileType === MediaFileType::VIDEO) {
             try {
-                $thumbnailPath = 'thumbnails/video/'.pathinfo($path, PATHINFO_FILENAME).'.jpg';
+                $thumbnailPath = ImageVariants::videoThumbnailPath($path);
 
                 FFMpeg::fromDisk('public')
                     ->open($path)
@@ -131,6 +112,10 @@ class FileController extends Controller
                 fclose($stream);
             }
 
+            // Same path: the copies would go on showing the previous image
+            app(ImageVariants::class)->delete($path);
+            app(ImageVariants::class)->generate($path, true);
+
             return $this->sendResponse(
                 ['path' => $path, 'url' => Storage::disk('public')->url($path)],
                 ResponseStatusCode::OK,
@@ -171,6 +156,8 @@ class FileController extends Controller
         $deleted = Storage::disk('public')->delete($path);
 
         if ($deleted) {
+            app(ImageVariants::class)->delete($path);
+
             return $this->sendResponse(
                 [
                     'path' => $path,

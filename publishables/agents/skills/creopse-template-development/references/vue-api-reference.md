@@ -94,7 +94,7 @@ const helper = useHelper()
 | `currentRoutePath` | `ComputedRef<string>` | Current URL of the Inertia page. |
 | `resolveUrl` | `(path: string) => string` | Resolves a URL: returns `path` if it's a full URL, otherwise `${apiBaseUrl}/${path}` (no leading slash). |
 | `fileUrl` | `(path: string) => string` | File URL: `${apiBaseUrl}/storage/${path}` or `''` if `path` is empty. |
-| `getImage` | `(path: string, size?: 'small' \| 'medium' \| 'large' \| 'original') => Promise<string>` | Returns the URL of the requested thumbnail if it exists (HEAD 200), otherwise the original image. |
+| `getImage` | `(path: string, size?: 'small' \| 'medium' \| 'large' \| 'original') => Promise<string>` | Returns the URL of the requested copy, in WebP then in the format of the image, if it exists (HEAD request), otherwise the original image. To show an image, prefer the `Image` component, which asks nothing first. |
 | `getVideoThumbnail` | `(path: string) => string` | Video thumbnail URL (`thumbnails/video/<name>.jpg`). |
 | `getTranslation` | `(data: any, lang?: string) => string` | Translates `data` (multilingual JSON) for the given language, with fallback (`langKey`, user locale, `appLocale`, `config.locale`, `'en'`). |
 | `tr` | `(data: any, lang?: string) => string` | Alias for `getTranslation`. |
@@ -300,7 +300,8 @@ Image with URL resolution and thumbnail size selection.
 | `loading` | `'lazy' \| 'eager'` | no | `undefined` | `loading` attribute. |
 | `style` | `CSSProperties` | no | `undefined` | Inline styles. |
 | `size` | `'small' \| 'medium' \| 'large' \| 'original'` | no | `'original'` | Requested thumbnail size. |
-| `sync` | `boolean` | no | `false` | If `true`, renders `<img>` directly; otherwise uses `AsyncImg` + `getImage`. |
+| `sizes` | `string` | no | `undefined` | How wide the image is shown, e.g. `(max-width: 768px) 100vw, 50vw`: the browser then takes the WebP copy that fits the screen. |
+| `sync` | `boolean` | no | `false` | If `true`, renders `src` as it is. Otherwise shows the WebP copy, then the thumbnail, then the image itself when a copy is missing. |
 
 ### `AsyncImg`
 

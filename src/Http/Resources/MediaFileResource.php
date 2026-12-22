@@ -20,6 +20,7 @@ class MediaFileResource extends JsonResource
             'senderId' => $this->sender_id,
             'sender' => new UserResource($this->sender),
             'url' => $this->media_url,
+            'thumbnailUrl' => $this->thumbnail_url,
             'name' => $this->name,
             'path' => $this->path,
             'size' => $this->size,

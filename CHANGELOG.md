@@ -66,6 +66,14 @@ One migration adds an index to the visits table, another the tables of the sign-
 
 These tags are now in a view of the package. In an existing site, replace the `<!-- Meta -->` block of `resources/views/app.blade.php`, from `@if(isset(...))` to `@endif`, with `@include('creopse::head')`. Keep the `<title>` further down.
 
+### Images
+
+- Each JPEG, PNG or WebP image gets lighter WebP copies, one per size. The images themselves are not changed. The `Image` component of the sites shows these copies, and the image itself when one is missing.
+- `php artisan creopse:update` creates the copies of the images already there. It can take a while the first time on a site with many of them: `--no-images` skips it, and `php artisan creopse:generate-thumbnails` does it later. The copies take some disk space.
+- `CREOPSE_IMAGES_WEBP=false` turns the WebP copies off. `CREOPSE_IMAGES_WEBP_QUALITY` and `CREOPSE_IMAGES_MAX_WIDTH` set their quality and their maximum width.
+- An image replaced from the admin panel gets new copies: the former ones used to stay.
+- The media library loads small copies instead of the full images, and shows the thumbnails of the videos again.
+
 ### Faster sites
 
 - A new visitor no longer waits for the geolocation services, up to several seconds: they are asked once the page is sent, and not again for 30 days for the same address.

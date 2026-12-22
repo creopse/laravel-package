@@ -15,7 +15,8 @@ class Update extends CreopseCommand
      * @var string
      */
     protected $signature = 'creopse:update
-                            {--no-migrate : Leave the database as it is}';
+                            {--no-migrate : Leave the database as it is}
+                            {--no-images : Do not create the missing copies of the images}';
 
     /**
      * The console command description.
@@ -57,6 +58,11 @@ class Update extends CreopseCommand
             }
 
             $this->callSilently('permissions:sync');
+        }
+
+        if (! $this->option('no-images')) {
+            $this->info('Creating the missing copies of the images...');
+            $this->call('creopse:generate-thumbnails');
         }
 
         $this->info('Clearing the caches...');

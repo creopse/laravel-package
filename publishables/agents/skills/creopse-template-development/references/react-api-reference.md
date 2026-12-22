@@ -141,7 +141,7 @@ Collection of utility functions/values. Returns:
 | `rHtml` | `(data: string \| null \| undefined, lang?: string) => string` | Alias for `resolveHtmlLinks`. |
 | `resolveUrl` | `(path: string) => string` | Resolves a URL (full or path) into an absolute URL. |
 | `fileUrl` | `(path: string) => string` | File URL (`{apiBaseUrl}/storage/{path}`). |
-| `getImage` | `(path: string, size?: 'small' \| 'medium' \| 'large' \| 'original' = 'original') => Promise<string>` | Image URL, checking available thumbnails. |
+| `getImage` | `(path: string, size?: 'small' \| 'medium' \| 'large' \| 'original' = 'original') => Promise<string>` | Returns the URL of the requested copy, in WebP then in the format of the image, if it exists (HEAD request), otherwise the original image. To show an image, prefer the `Image` component, which asks nothing first. |
 | `getVideoThumbnail` | `(path: string) => string` | Video thumbnail URL. |
 | `updateLang` | `(val: string, reload?: boolean = true, updateUserPrefs?: boolean = true) => Promise<void>` | Changes the language (localStorage, user preferences, optional reload). |
 | `getLangageLabel` | `(value: string) => string \| undefined` | Label of a language from its value. |
@@ -266,7 +266,8 @@ interface ImageProps {
   loading?: 'lazy' | 'eager'
   style?: React.CSSProperties
   size?: 'small' | 'medium' | 'large' | 'original'
-  sync?: boolean   // if true, renders a synchronous <img> with the raw src
+  sizes?: string   // how wide it is shown, e.g. '(max-width: 768px) 100vw, 50vw': the browser takes the WebP copy that fits
+  sync?: boolean   // if true, renders src as it is; otherwise the WebP copy, then the thumbnail, then the image
 }
 ```
 
