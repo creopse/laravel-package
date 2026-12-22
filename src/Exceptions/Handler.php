@@ -15,6 +15,7 @@ use Creopse\Creopse\Models\AdIdentifier;
 use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\Menu;
+use Creopse\Creopse\Models\MenuItem;
 use Creopse\Creopse\Models\MenuItemGroup;
 use Creopse\Creopse\Models\MenuLocation;
 use Creopse\Creopse\Models\User;
@@ -84,7 +85,7 @@ class Handler extends ExceptionHandler
                     ),
                     'menus' => MenuResource::collection(
                         Menu::all()->load(['items'])
-                            ->each(fn (Menu $menu) => $menu->items->each->loadContentFor($request->user('sanctum')))
+                            ->tap(fn ($menus) => MenuItem::loadContentsFor($menus->flatMap->items, $request->user('sanctum')))
                     ),
                     'menuLocations' => MenuLocationResource::collection(
                         MenuLocation::all()

@@ -152,7 +152,7 @@ class HandleInertiaRequests extends Middleware
             ),
             'menus' => MenuResource::collection(
                 Menu::all()->load(['items'])
-                    ->each(fn (Menu $menu) => $menu->items->each->loadContentFor($request->user('sanctum')))
+                    ->tap(fn ($menus) => MenuItem::loadContentsFor($menus->flatMap->items, $request->user('sanctum')))
             ),
             'menuLocations' => MenuLocationResource::collection(
                 MenuLocation::all()

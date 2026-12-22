@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Http\Resources\Content;
 
+use Creopse\Creopse\Models\PageSection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,7 +22,7 @@ class PageDataResource extends JsonResource
             'title' => $this->title,
             'position' => $this->position,
             'content' => $this->content,
-            'sections' => SectionDataResource::collection($this->sections->load([
+            'sections' => SectionDataResource::collection(PageSection::loadSourcesOf($this->sections)->load([
                 'pages' => function ($query) {
                     $query->select('pages.id', 'pages.title')->withPivot('link_id');
                 },

@@ -4,8 +4,8 @@ namespace Creopse\Creopse\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CompressResponse
@@ -95,13 +95,13 @@ class CompressResponse
             return $response;
         }
 
-        return $response
-            ->setContent($compressed)
-            ->withHeaders([
-                'Content-Encoding' => $encoding,
-                'Content-Length' => (string) strlen($compressed),
-                'Vary' => 'Accept-Encoding',
-            ]);
+        $response->setContent($compressed);
+        $response->headers->set('Content-Encoding', $encoding);
+        $response->headers->set('Content-Length', (string) strlen($compressed));
+        // Added to the X-Inertia of the pages: a cache must keep both apart
+        $response->setVary('Accept-Encoding', false);
+
+        return $response;
     }
 
     /**

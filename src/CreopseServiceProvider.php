@@ -84,6 +84,7 @@ use Creopse\Creopse\Models\AdIdentifier;
 use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\Menu;
+use Creopse\Creopse\Models\MenuItem;
 use Creopse\Creopse\Models\MenuItemGroup;
 use Creopse\Creopse\Models\MenuLocation;
 use Creopse\Creopse\Models\User;
@@ -233,7 +234,7 @@ class CreopseServiceProvider extends ServiceProvider
                         ),
                         'menus' => MenuResource::collection(
                             Menu::all()->load(['items'])
-                                ->each(fn (Menu $menu) => $menu->items->each->loadContentFor($request->user('sanctum')))
+                                ->tap(fn ($menus) => MenuItem::loadContentsFor($menus->flatMap->items, $request->user('sanctum')))
                         ),
                         'menuLocations' => MenuLocationResource::collection(
                             MenuLocation::all()
@@ -302,6 +303,8 @@ class CreopseServiceProvider extends ServiceProvider
         Route::group([
             'prefix' => 'api',
             'middleware' => [
+                // First, so last to touch the response: the others read its content
+                CompressResponse::class,
                 EnsureFrontendRequestsAreStateful::class,
                 'throttle:creopse-api',
                 SubstituteBindings::class,
@@ -310,7 +313,6 @@ class CreopseServiceProvider extends ServiceProvider
                 EnsureAccountIsActive::class,
                 LogSessionHistory::class,
                 CaptureSessionMetadata::class,
-                CompressResponse::class,
             ],
         ], function () {
             $this->loadRoutesFrom(__DIR__.'/../routes/api/index.php');
@@ -320,6 +322,7 @@ class CreopseServiceProvider extends ServiceProvider
         // Load web routes
         Route::group([
             'middleware' => [
+                CompressResponse::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
@@ -330,7 +333,6 @@ class CreopseServiceProvider extends ServiceProvider
                 LogSessionHistory::class,
                 CaptureSessionMetadata::class,
                 class_exists('App\Http\Middleware\HandleInertiaRequests') ? HandleInertiaRequests::class : Http\Middleware\HandleInertiaRequests::class,
-                CompressResponse::class,
             ],
         ], function () {
             $this->loadRoutesFrom(__DIR__.'/../routes/web/index.php');

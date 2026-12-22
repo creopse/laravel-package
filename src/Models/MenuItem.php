@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -49,18 +50,38 @@ class MenuItem extends Model
      */
     public function loadContentFor(?Authenticatable $user): static
     {
-        if (! $this->content_type || ! $this->content_id) {
-            return $this;
-        }
+        static::loadContentsFor(collect([$this]), $user);
 
-        $content = match (ContentType::tryFrom($this->content_type)) {
-            ContentType::NEWS_ARTICLE => NewsArticle::find($this->content_id),
-            ContentType::CONTENT_MODEL => ContentModelItem::find($this->content_id),
-            ContentType::NEWS_CATEGORY => NewsCategory::find($this->content_id),
-            ContentType::NEWS_TAG => NewsTag::find($this->content_id),
-            null => null,
-        };
+        return $this;
+    }
 
+    /**
+     * Same as loadContentFor(), with one query for each type of content.
+     *
+     * @param  Collection<int, covariant self>  $items
+     */
+    public static function loadContentsFor(Collection $items, ?Authenticatable $user): void
+    {
+        $items
+            ->filter(fn (self $item) => $item->content_type && $item->content_id)
+            ->groupBy('content_type')
+            ->each(function (Collection $items, string $type) use ($user) {
+                $ids = $items->pluck('content_id')->unique();
+
+                $contents = match (ContentType::tryFrom($type)) {
+                    ContentType::NEWS_ARTICLE => NewsArticle::findMany($ids),
+                    ContentType::CONTENT_MODEL => ContentModelItem::findMany($ids),
+                    ContentType::NEWS_CATEGORY => NewsCategory::findMany($ids),
+                    ContentType::NEWS_TAG => NewsTag::findMany($ids),
+                    null => collect(),
+                };
+
+                $items->each(fn (self $item) => $item->setContentFor($user, $contents->firstWhere('id', $item->content_id)));
+            });
+    }
+
+    private function setContentFor(?Authenticatable $user, NewsArticle|ContentModelItem|NewsCategory|NewsTag|null $content): void
+    {
         if ($content instanceof NewsArticle) {
             $content->author?->setVisible(User::PUBLIC_ATTRIBUTES);
             $content->publisher?->setVisible(User::PUBLIC_ATTRIBUTES);
@@ -73,7 +94,7 @@ class MenuItem extends Model
 
         // Only the ids are left, rather than null: the sites build the link
         // from this content and fail to render without it.
-        return $this->setAttribute('content', $isHidden
+        $this->setAttribute('content', $isHidden
             ? $content->only($content instanceof ContentModelItem ? ['id', 'content_model_id'] : ['id'])
             : $content?->toArray());
     }
