@@ -86,6 +86,11 @@ class NewsArticle extends Model implements Feedable
         });
     }
 
+    public function isVisibleTo(?Authenticatable $user): bool
+    {
+        return self::visibleTo($user)->whereKey($this->getKey())->exists();
+    }
+
     /**
      * @return BelongsToMany<NewsCategory, $this>
      */

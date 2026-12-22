@@ -2,6 +2,8 @@
 
 namespace Creopse\Creopse\Models;
 
+use Creopse\Creopse\Enums\ContentType;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,6 +39,43 @@ class MenuItem extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Set the `content` attribute to the article, category, tag or content
+     * item the menu item leads to. Menus are sent with every page of the
+     * site: neither an unpublished content nor the contact details of an
+     * author may go through here.
+     */
+    public function loadContentFor(?Authenticatable $user): static
+    {
+        if (! $this->content_type || ! $this->content_id) {
+            return $this;
+        }
+
+        $content = match (ContentType::tryFrom($this->content_type)) {
+            ContentType::NEWS_ARTICLE => NewsArticle::find($this->content_id),
+            ContentType::CONTENT_MODEL => ContentModelItem::find($this->content_id),
+            ContentType::NEWS_CATEGORY => NewsCategory::find($this->content_id),
+            ContentType::NEWS_TAG => NewsTag::find($this->content_id),
+            null => null,
+        };
+
+        if ($content instanceof NewsArticle) {
+            $content->author?->setVisible(User::PUBLIC_ATTRIBUTES);
+            $content->publisher?->setVisible(User::PUBLIC_ATTRIBUTES);
+        } elseif ($content instanceof ContentModelItem) {
+            $content->hidePrivateDataFrom($user);
+        }
+
+        $isHidden = ($content instanceof NewsArticle || $content instanceof ContentModelItem)
+            && ! $content->isVisibleTo($user);
+
+        // Only the ids are left, rather than null: the sites build the link
+        // from this content and fail to render without it.
+        return $this->setAttribute('content', $isHidden
+            ? $content->only($content instanceof ContentModelItem ? ['id', 'content_model_id'] : ['id'])
+            : $content?->toArray());
     }
 
     /**

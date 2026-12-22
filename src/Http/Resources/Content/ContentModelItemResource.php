@@ -3,9 +3,13 @@
 namespace Creopse\Creopse\Http\Resources\Content;
 
 use Creopse\Creopse\Helpers\Functions;
+use Creopse\Creopse\Models\ContentModelItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin ContentModelItem
+ */
 class ContentModelItemResource extends JsonResource
 {
     /**
@@ -15,6 +19,8 @@ class ContentModelItemResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $this->resource->hidePrivateDataFrom($request->user('sanctum'));
+
         return Functions::convertKeysToCamelCase(parent::toArray($request));
     }
 }

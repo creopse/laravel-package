@@ -2,7 +2,6 @@
 
 namespace Creopse\Creopse\Http\Controllers\Content;
 
-use Creopse\Creopse\Enums\ContentType;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\Content\MenuItemRequest;
@@ -37,28 +36,6 @@ class MenuItemController extends Controller
     }
 
     /**
-     * Resolves the polymorphic `content` relation (news article/category/tag,
-     * content model item...) referenced by content_type/content_id, if any.
-     */
-    private function resolveItemContent(MenuItem $item): MenuItem
-    {
-        if ($item->content_type && $item->content_id) {
-            try {
-                $contentType = ContentType::from($item->content_type);
-                $modelClass = $contentType->getModelClass();
-
-                if (class_exists($modelClass)) {
-                    $item->content = $modelClass::find($item->content_id);
-                }
-            } catch (\ValueError $e) {
-                $item->content = null;
-            }
-        }
-
-        return $item;
-    }
-
-    /**
      * Display a paginated listing of the resource with search query.
      */
     public function index(Request $request)
@@ -88,7 +65,7 @@ class MenuItemController extends Controller
 
             $items = $items->orderBy('position')->paginate($pageSize);
 
-            $items->getCollection()->transform(fn ($item) => $this->resolveItemContent($item));
+            $items->getCollection()->transform(fn ($item) => $item->loadContentFor($request->user('sanctum')));
 
             return $this->sendResponse([
                 'items' => MenuItemResource::collection($items),
@@ -118,7 +95,7 @@ class MenuItemController extends Controller
             $items = MenuItem::orderBy('position')->get();
         }
 
-        $items->transform(fn ($item) => $this->resolveItemContent($item));
+        $items->transform(fn ($item) => $item->loadContentFor($request->user('sanctum')));
 
         return $this->sendResponse(
             MenuItemResource::collection($items)

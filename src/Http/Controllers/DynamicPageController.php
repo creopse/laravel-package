@@ -67,17 +67,15 @@ class DynamicPageController extends Controller
 
             switch ($permalink->content_type) {
                 case PermalinkContentType::NEWS_ARTICLE->value:
-                    $newsArticle = NewsArticle::where($permalink->content_param, $id)->first();
+                    $newsArticle = NewsArticle::published()->where($permalink->content_param, $id)->first();
 
                     if ($newsArticle) {
                         return Inertia::render('Container', [
-                            'article' => $newsArticle->status === NewsArticleStatus::PUBLISHED->value && (is_null($newsArticle->published_at) || $newsArticle->published_at <= Carbon::now())
-                                ? (new ArticleResource(
-                                    $newsArticle
-                                        ->load(['categories', 'tags', 'comments'])
-                                        ->loadCount(['categories', 'tags', 'comments'])
-                                ))
-                                : null,
+                            'article' => new ArticleResource(
+                                $newsArticle
+                                    ->load(['categories', 'tags', 'comments'])
+                                    ->loadCount(['categories', 'tags', 'comments'])
+                            ),
                             'meta' => [
                                 'title' => Functions::trans($newsArticle->title).' - '.$appName,
                                 'description' => Functions::trans($newsArticle->summary),

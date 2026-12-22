@@ -1,8 +1,8 @@
 <?php
 
-// SEC: PUT /content-model/user-items/{id} is a public route for anonymous
-// submissions to user-editable content models. It used to mass-assign the
-// whole request, letting an anonymous caller flip is_active to bypass
+// SEC: PUT /content-model/user-items/{id} lets users edit what they submitted
+// to user-editable content models. It used to mass-assign the
+// whole request, letting a caller flip is_active to bypass
 // moderation, spoof created_by_type/created_by, or reassign
 // content_model_id into a different (possibly internal) content model
 // after the access-scope check had already passed on the old value. Only
@@ -12,6 +12,13 @@ use Creopse\Creopse\Enums\ContentModel\AccessScope;
 use Creopse\Creopse\Enums\ContentModel\ItemCreatorType;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
+use Creopse\Creopse\Models\User;
+use Laravel\Sanctum\Sanctum;
+
+beforeEach(function () {
+    $this->author = User::factory()->create();
+    Sanctum::actingAs($this->author, ['*']);
+});
 
 function userEditableContentModel(array $attributes = []): ContentModel
 {
@@ -22,7 +29,7 @@ function userEditableContentModel(array $attributes = []): ContentModel
     ], $attributes));
 }
 
-it('lets an anonymous caller update title and content_model_data on their own user-editable item', function () {
+it('lets a user update title and content_model_data on their own user-editable item', function () {
     $contentModel = userEditableContentModel();
     $item = ContentModelItem::create([
         'content_model_id' => $contentModel->id,
@@ -30,6 +37,7 @@ it('lets an anonymous caller update title and content_model_data on their own us
         'content_model_data' => ['description' => 'original'],
         'is_active' => false,
         'created_by_type' => ItemCreatorType::USER->value,
+        'created_by' => $this->author->id,
     ]);
 
     $this->putJson("/api/content-model/user-items/{$item->id}", [
@@ -42,13 +50,14 @@ it('lets an anonymous caller update title and content_model_data on their own us
     expect($item->content_model_data)->toBe(['description' => 'edited']);
 });
 
-it('does not let an anonymous update bypass moderation via is_active', function () {
+it('does not let an update bypass moderation via is_active', function () {
     $contentModel = userEditableContentModel();
     $item = ContentModelItem::create([
         'content_model_id' => $contentModel->id,
         'title' => 'Pending item',
         'is_active' => false,
         'created_by_type' => ItemCreatorType::USER->value,
+        'created_by' => $this->author->id,
     ]);
 
     $this->putJson("/api/content-model/user-items/{$item->id}", [
@@ -60,13 +69,13 @@ it('does not let an anonymous update bypass moderation via is_active', function 
     expect($item->is_active)->toBeFalse();
 });
 
-it('does not let an anonymous update spoof created_by_type or created_by', function () {
+it('does not let an update spoof created_by_type or created_by', function () {
     $contentModel = userEditableContentModel();
     $item = ContentModelItem::create([
         'content_model_id' => $contentModel->id,
         'title' => 'Item',
         'created_by_type' => ItemCreatorType::USER->value,
-        'created_by' => null,
+        'created_by' => $this->author->id,
     ]);
 
     $this->putJson("/api/content-model/user-items/{$item->id}", [
@@ -76,10 +85,10 @@ it('does not let an anonymous update spoof created_by_type or created_by', funct
 
     $item->refresh();
     expect($item->created_by_type)->toBe(ItemCreatorType::USER->value);
-    expect($item->created_by)->toBeNull();
+    expect($item->created_by)->toEqual($this->author->id);
 });
 
-it('does not let an anonymous update reassign the item to a different content model', function () {
+it('does not let an update reassign the item to a different content model', function () {
     $userEditable = userEditableContentModel();
     $internal = ContentModel::create([
         'name' => 'internal-config-'.uniqid(),
@@ -90,6 +99,8 @@ it('does not let an anonymous update reassign the item to a different content mo
     $item = ContentModelItem::create([
         'content_model_id' => $userEditable->id,
         'title' => 'Item',
+        'created_by_type' => ItemCreatorType::USER->value,
+        'created_by' => $this->author->id,
     ]);
 
     $this->putJson("/api/content-model/user-items/{$item->id}", [
