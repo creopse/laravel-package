@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-There is no migration, and the admin panel does not change.
+One migration adds an index to the visits table: run `php artisan migrate`. The admin panel does not change.
 
 ### Check after upgrading
 
@@ -11,6 +11,12 @@ There is no migration, and the admin panel does not change.
 - **Authors of content items and menu contents.** Their e-mail, phone and other account data are no longer sent. The name and the avatar remain.
 - **User profiles.** `/api/user-profile` lets a user write only their own profile, unless they can create or edit users. This controller is copied into each site: in an existing site, apply the change to `app/Http/Controllers/UserProfileController.php`.
 - **Order and filters on `index.<key>`.** Numbers are now sorted and compared as numbers. A site that worked around the previous order (9 after 100), for example with leading zeros, keeps working.
+
+### Faster sites
+
+- A new visitor no longer waits for the geolocation services, up to several seconds: they are asked once the page is sent, and not again for 30 days for the same address.
+- A page needs the same number of database queries whatever its number of sections and menu items. Each section, and each menu item leading to a content, had its own.
+- The answers of the API and the navigation inside a site are compressed, like the pages already were.
 
 ### Security
 

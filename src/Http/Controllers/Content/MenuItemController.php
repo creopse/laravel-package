@@ -65,7 +65,7 @@ class MenuItemController extends Controller
 
             $items = $items->orderBy('position')->paginate($pageSize);
 
-            $items->getCollection()->transform(fn ($item) => $item->loadContentFor($request->user('sanctum')));
+            MenuItem::loadContentsFor($items->getCollection(), $request->user('sanctum'));
 
             return $this->sendResponse([
                 'items' => MenuItemResource::collection($items),
@@ -95,7 +95,7 @@ class MenuItemController extends Controller
             $items = MenuItem::orderBy('position')->get();
         }
 
-        $items->transform(fn ($item) => $item->loadContentFor($request->user('sanctum')));
+        MenuItem::loadContentsFor($items, $request->user('sanctum'));
 
         return $this->sendResponse(
             MenuItemResource::collection($items)

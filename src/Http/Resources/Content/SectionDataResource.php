@@ -4,7 +4,6 @@ namespace Creopse\Creopse\Http\Resources\Content;
 
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Models\Page;
-use Creopse\Creopse\Models\PageSection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,10 +23,7 @@ class SectionDataResource extends JsonResource
             'title' => $this->title,
             'content' => $this->content,
             'pivot' => $this->whenPivotLoaded('page_section', function () {
-                $sourcePivot = PageSection::where('section_id', $this->id)
-                    ->where('page_id', $this->pivot->data_source_page_id)
-                    ->where('link_id', $this->pivot->data_source_link_id)
-                    ->first();
+                $sourcePivot = $this->pivot->source();
 
                 return [
                     'dataSourceLinkId' => $this->pivot->data_source_link_id,
