@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `creopse:install` no longer ends with an error when the cache is in a database that was never migrated. Everything was already installed at that point.
+
 ## 0.3.0
 
 From this version, one command updates the admin panel and the database, and keeps the settings of the panel and the files of the site:

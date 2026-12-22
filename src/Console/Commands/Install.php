@@ -287,9 +287,16 @@ class Install extends CreopseCommand
             '--tag' => 'creopse-storage-hardening',
         ]);
 
-        // Step 23: Clear cache
+        // Step 23: Clear cache. It can be in a database that was never
+        // migrated: there is nothing to clear then, and all the rest is done.
         $this->info('Clearing cache...');
-        $this->call('cache:clear');
+
+        try {
+            $this->call('cache:clear');
+        } catch (Exception $e) {
+            $this->warn('The cache could not be cleared: '.str($e->getMessage())->before(' (Connection:'));
+            $this->warn('If the site already had one, run php artisan cache:clear once the database is ready.');
+        }
 
         // Step 24: Run migrations
         // $this->info('Running migrations...');
