@@ -168,3 +168,12 @@ it('does not warn about a key of its own', function () {
         ->doesntExpectOutputToContain('public APP_KEY')
         ->assertSuccessful();
 });
+
+it('finishes when the cache is in a database that was never migrated', function () {
+    config(['cache.default' => 'database', 'cache.stores.database.table' => 'missing_cache']);
+
+    $this->artisan('creopse:install', ['--no-interaction' => true])
+        ->expectsOutputToContain('The cache could not be cleared')
+        ->expectsOutputToContain('installation completed successfully')
+        ->assertSuccessful();
+});
