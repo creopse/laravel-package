@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 From this version, one command updates the admin panel and the database, and keeps the settings of the panel and the files of the site:
 
@@ -10,6 +10,8 @@ php artisan creopse:update
 ```
 
 One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends, a fourth that of the content versions, a fifth that of the drafts, a sixth the permission of the backups.
+
+Then update the components of the site and build it: `pnpm update @creopse/utils@^0.3.1 @creopse/vue@^0.0.82`, or `@creopse/react@^0.0.53` with React. Without this step the site keeps working, without the lighter images. Plugins with their own screens can be rebuilt with `@creopse/bridge` 0.3.2.
 
 ### Check after upgrading
 

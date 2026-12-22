@@ -55,13 +55,7 @@ export const useNewsStore = create<CatalogState>()(
       tagsByArticlesCount: () => {
         const { tags } = get()
 
-        return [...tags].sort((a, b) => {
-          if (a.articlesCount == null || b.articlesCount == null) {
-return 0
-}
-
-          return (b.articlesCount ?? 0) - (a.articlesCount ?? 0)
-        })
+        return [...tags].sort((a, b) => (b.articlesCount ?? 0) - (a.articlesCount ?? 0))
       },
 
       // Actions

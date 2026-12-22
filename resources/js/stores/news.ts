@@ -23,56 +23,18 @@ export const useNewsStore = defineStore('news', {
     },
     orderedCategories: (state) => {
       const orderedCategories: NewsCategoryModel[] = []
-      const categories = state.categories.sort((a, b) => {
-        if (a.name < b.name) {
-          return -1
-        }
-
-        if (a.name > b.name) {
-          return 1
-        }
-
-        return 0
-      })
+      const categories = [...state.categories].sort((a, b) => a.name.localeCompare(b.name))
 
       for (const category of categories) {
         if (!category.parentId) {
-          orderedCategories.push(category)
-          const childrenCategories = categories
-            .filter((c) => c.parentId === category.id)
-            .sort((a, b) => {
-              if (a.name < b.name) {
-                return -1
-              }
-
-              if (a.name > b.name) {
-                return 1
-              }
-
-              return 0
-            })
-          orderedCategories.push(...childrenCategories)
+          orderedCategories.push(category, ...categories.filter((c) => c.parentId === category.id))
         }
       }
 
       return orderedCategories
     },
     tagsByArticlesCount: (state) => {
-      return state.tags.sort((a, b) => {
-        if (a.articlesCount == null || b.articlesCount == null) {
-          return 0
-        }
-
-        if (a.articlesCount < b.articlesCount) {
-          return 1
-        }
-
-        if (a.articlesCount > b.articlesCount) {
-          return -1
-        }
-
-        return 0
-      })
+      return [...state.tags].sort((a, b) => (b.articlesCount ?? 0) - (a.articlesCount ?? 0))
     },
   },
   actions: {},
