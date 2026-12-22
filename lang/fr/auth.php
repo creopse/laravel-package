@@ -14,6 +14,12 @@ return [
     'email_verified_successfully' => 'Email vérifié avec succès',
     'email_verified_successfully_text' => 'Votre adresse email a été vérifiée avec succès. Vous pouvez maintenant accéder à toutes les fonctionnalités.',
     'failed' => 'Ces identifiants ne correspondent pas à nos enregistrements.',
+    'login_code' => [
+        'subject' => 'Votre code de connexion à :name',
+        'intro' => 'Voici le code pour vous connecter à :name :',
+        'validity' => 'Il est valable :minutes minutes et ne sert qu\'une fois.',
+        'warning' => 'Si vous n\'essayez pas de vous connecter, quelqu\'un connaît votre mot de passe : changez-le, et ne donnez ce code à personne.',
+    ],
     'password' => 'Le mot de passe est incorrect',
     'password_reset' => 'Réinitialisation du mot de passe',
     'reset_password' => 'Réinitialiser le mot de passe',

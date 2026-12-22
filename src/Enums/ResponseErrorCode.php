@@ -31,4 +31,6 @@ enum ResponseErrorCode: string
     case AUTH_CODE_SENDING_FAILED = 'auth/code_sending_failed';
     case AUTH_CODE_VERIFICATION_FAILED = 'auth/code_verification_failed';
     case AUTH_CODE_EXPIRED = 'auth/code_expired';
+    case AUTH_CODE_REQUIRED = 'auth/code_required';
+    case AUTH_TOO_MANY_CODES = 'auth/too_many_codes';
 }

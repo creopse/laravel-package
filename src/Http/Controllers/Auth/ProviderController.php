@@ -7,16 +7,13 @@ use Creopse\Creopse\Enums\AccountStatus;
 use Creopse\Creopse\Enums\AuthType;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
-use Creopse\Creopse\Enums\TokenAbility;
-use Creopse\Creopse\Events\Auth\UserLoggedInEvent;
 use Creopse\Creopse\Events\Auth\UserRegisteredEvent;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Helpers\UsernameGenerator;
 use Creopse\Creopse\Http\Controllers\Controller;
-use Creopse\Creopse\Http\Resources\UserResource;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Services\PhoneVerification\PhoneVerifierResolver;
-use Creopse\Creopse\Traits\DetectsMobileRequest;
+use Creopse\Creopse\Traits\CompletesLogin;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use Google\Client as GoogleClient;
@@ -36,49 +33,13 @@ use phpseclib3\Math\BigInteger;
 
 class ProviderController extends Controller
 {
-    use DetectsMobileRequest;
+    use CompletesLogin;
 
     private function loginUser(Request $request, User $user, bool $isRegistration): JsonResponse
     {
-        Auth::login($user);
-
-        event($isRegistration ? new UserRegisteredEvent($user->id) : new UserLoggedInEvent($user->id));
-
-        if ($this->isMobileRequest($request)) {
-            $deviceName = $request->input('device_name', 'mobile-device');
-            $deviceId = $request->input('device_id');
-
-            $tokenName = $deviceId
-                ? "{$deviceName} ({$deviceId})"
-                : $deviceName;
-
-            if ($deviceId) {
-                $user->tokens()
-                    ->where('name', 'LIKE', "%({$deviceId})%")
-                    ->delete();
-            }
-
-            $token = $user->createToken($tokenName, [TokenAbility::MOBILE])->plainTextToken;
-
-            return $this->sendResponse(
-                [
-                    'token' => $token,
-                    'user' => new UserResource($user->load(['profile', 'roles', 'permissions'])),
-                ],
-                $isRegistration ? ResponseStatusCode::CREATED : ResponseStatusCode::OK,
-                $isRegistration ? 'User registered' : 'Logged in successfully'
-            );
-        }
-
-        $request->session()->regenerate();
-
-        return $this->sendResponse(
-            [
-                'user' => new UserResource($user->load(['profile', 'roles', 'permissions'])),
-            ],
-            $isRegistration ? ResponseStatusCode::CREATED : ResponseStatusCode::OK,
-            $isRegistration ? 'User registered' : 'Logged in successfully'
-        );
+        return $isRegistration
+            ? $this->completeLogin($request, $user, isRegistration: true)
+            : $this->loginOrAskCode($request, $user);
     }
 
     /**

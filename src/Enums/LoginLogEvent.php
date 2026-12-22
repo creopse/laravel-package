@@ -1,0 +1,21 @@
+<?php
+
+namespace Creopse\Creopse\Enums;
+
+enum LoginLogEvent: string
+{
+    case LOGIN = 'login';
+    case LOGIN_FAILED = 'login-failed';
+    case LOGIN_REFUSED = 'login-refused';
+    case LOGOUT = 'logout';
+    case CODE_SENT = 'code-sent';
+    case CODE_NOT_SENT = 'code-not-sent';
+    case CODE_FAILED = 'code-failed';
+    case DEVICE_TRUSTED = 'device-trusted';
+    case DEVICE_FORGOTTEN = 'device-forgotten';
+    case PASSWORD_CHANGED = 'password-changed';
+    case PASSWORD_RESET = 'password-reset';
+    case EMAIL_CHANGED = 'email-changed';
+    case TWO_FACTOR_ENABLED = 'two-factor-enabled';
+    case TWO_FACTOR_DISABLED = 'two-factor-disabled';
+}

@@ -2,23 +2,23 @@
 
 namespace Creopse\Creopse\Http\Controllers\Auth;
 
+use Creopse\Creopse\Enums\AccessGuard;
 use Creopse\Creopse\Enums\AccountStatus;
+use Creopse\Creopse\Enums\LoginLogEvent;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
-use Creopse\Creopse\Enums\TokenAbility;
-use Creopse\Creopse\Events\Auth\UserLoggedInEvent;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\Auth\LoginRequest;
-use Creopse\Creopse\Http\Resources\UserResource;
+use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\User;
-use Creopse\Creopse\Traits\DetectsMobileRequest;
+use Creopse\Creopse\Traits\CompletesLogin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class LoginController extends Controller
 {
-    use DetectsMobileRequest;
+    use CompletesLogin;
 
     /**
      * A precomputed bcrypt hash with no known matching password, used to keep
@@ -62,6 +62,12 @@ class LoginController extends Controller
         }
 
         if (! $credentialsValid) {
+            if ($userFound) {
+                LoginLog::record(LoginLogEvent::LOGIN_FAILED, $userFound, $request);
+            } elseif ($request->input('guard') === AccessGuard::ADMIN->value) {
+                LoginLog::recordUnknown($credentials['id'], $request);
+            }
+
             return $this->sendResponse(
                 null,
                 ResponseStatusCode::FORBIDDEN,
@@ -73,6 +79,8 @@ class LoginController extends Controller
         if ($userFound->account_status == AccountStatus::DISABLED->value) {
 
             // When the user is disabled
+            LoginLog::record(LoginLogEvent::LOGIN_REFUSED, $userFound, $request);
+
             return $this->sendResponse(
                 null,
                 ResponseStatusCode::FORBIDDEN,
@@ -81,47 +89,6 @@ class LoginController extends Controller
             );
         }
 
-        // When the user is authenticated
-        Auth::login($userFound, $credentials['remember'] ?? false);
-
-        $user = $userFound;
-
-        event(new UserLoggedInEvent($user->id));
-
-        if ($this->isMobileRequest($request)) {
-            $deviceName = $request->input('device_name', 'mobile-device');
-            $deviceId = $request->input('device_id');
-
-            $tokenName = $deviceId
-                ? "{$deviceName} ({$deviceId})"
-                : $deviceName;
-
-            if ($deviceId) {
-                $user->tokens()
-                    ->where('name', 'LIKE', "%({$deviceId})%")
-                    ->delete();
-            }
-
-            $token = $user->createToken($tokenName, [TokenAbility::MOBILE])->plainTextToken;
-
-            return $this->sendResponse(
-                [
-                    'token' => $token,
-                    'user' => new UserResource($user->load(['profile', 'roles', 'permissions'])),
-                ],
-                ResponseStatusCode::OK,
-                'Logged in successfully'
-            );
-        }
-
-        $request->session()->regenerate();
-
-        return $this->sendResponse(
-            [
-                'user' => new UserResource($user->load(['profile', 'roles', 'permissions'])),
-            ],
-            ResponseStatusCode::OK,
-            'Logged in successfully'
-        );
+        return $this->loginOrAskCode($request, $userFound, (bool) ($credentials['remember'] ?? false));
     }
 }

@@ -1,14 +1,17 @@
 <?php
 
+use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Http\Controllers\Auth\AccountController;
 use Creopse\Creopse\Http\Controllers\Auth\EmailChangeController;
 use Creopse\Creopse\Http\Controllers\Auth\EmailVerificationController;
+use Creopse\Creopse\Http\Controllers\Auth\LoginCodeController;
 use Creopse\Creopse\Http\Controllers\Auth\LoginController;
 use Creopse\Creopse\Http\Controllers\Auth\LogoutController;
 use Creopse\Creopse\Http\Controllers\Auth\PasswordResetController;
 use Creopse\Creopse\Http\Controllers\Auth\ProviderController;
 use Creopse\Creopse\Http\Controllers\Auth\RegistrationController;
 use Creopse\Creopse\Http\Controllers\Auth\TokenController;
+use Creopse\Creopse\Http\Controllers\Auth\TwoFactorController;
 use Creopse\Creopse\Http\Controllers\Auth\UsernameChangeController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +29,29 @@ Route::prefix('/auth')->group(function () {
     Route::post('/login', LoginController::class)
         ->middleware('throttle:5,1')
         ->name('login');
+
+    // Each step counts its own attempts (the last word): without it, the routes
+    // share one count per address, and wrong codes would block the sign-in
+    Route::post('/login/code', [LoginCodeController::class, 'verify'])
+        ->middleware('throttle:10,1,login-code')
+        ->name('login.code');
+
+    Route::post('/login/code/resend', [LoginCodeController::class, 'resend'])
+        ->middleware('throttle:5,1,login-code-resend')
+        ->name('login.code.resend');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/trusted-devices', [TwoFactorController::class, 'devices'])->name('trusted-devices.index');
+        Route::delete('/trusted-devices/{id}', [TwoFactorController::class, 'forgetDevice'])
+            ->whereNumber('id')
+            ->name('trusted-devices.destroy');
+
+        Route::middleware(['permission:'.PermissionList::MANAGE_APP_SETTINGS->value, 'throttle:10,1,two-factor'])->group(function () {
+            Route::post('/two-factor/send-code', [TwoFactorController::class, 'sendCode'])->name('two-factor.send-code');
+            Route::post('/two-factor/enable', [TwoFactorController::class, 'enable'])->name('two-factor.enable');
+            Route::post('/two-factor/disable', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
+        });
+    });
 
     Route::post('/register', [RegistrationController::class, 'registerUser'])
         ->middleware('throttle:5,1')
