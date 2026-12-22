@@ -45,5 +45,7 @@ return [
         'sid' => env('TWILIO_SID'),
         'token' => env('TWILIO_TOKEN'),
         'service' => env('TWILIO_SERVICE'),
+        // Sends the newsletter. Left empty: the first phone number of the site
+        'from' => env('TWILIO_FROM'),
     ],
 ];

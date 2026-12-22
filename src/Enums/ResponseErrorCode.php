@@ -5,6 +5,10 @@ namespace Creopse\Creopse\Enums;
 enum ResponseErrorCode: string
 {
     case FORM_INVALID_DATA = 'form/invalid_data';
+
+    // Newsletter
+    case NEWSLETTER_ALREADY_SENDING = 'newsletter/already_sending';
+    case NEWSLETTER_NO_RECIPIENT = 'newsletter/no_recipient';
     case REQUEST_PARAMS_MISSING = 'request/params_missing';
     case REQUEST_DATA_RETRIEVAL_FAILED = 'request/data_retrieval_failed';
     case REQUEST_DATA_ALREADY_EXISTS = 'request/data_already_exists';

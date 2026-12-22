@@ -9,7 +9,7 @@ composer require "creopse/creopse:^0.3" -W
 php artisan creopse:update
 ```
 
-One migration adds an index to the visits table, another the tables of the sign-in codes and log.
+One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends.
 
 ### Check after upgrading
 
@@ -26,6 +26,17 @@ One migration adds an index to the visits table, another the tables of the sign-
 - The code is valid for 15 minutes, once, with 5 attempts. A browser can be remembered for 30 days. The account page lists these browsers, and a new password forgets them all.
 - `POST /api/auth/login`, and the sign-ins with Google, Apple and a phone, then answer 403 with `auth/code_required` and a token to send with the code to `/api/auth/login/code`. A site or an application where these accounts sign in has to handle it before the setting is turned on.
 - A log shows the sign-ins of these accounts, the refused ones, the codes, and the changes of password and e-mail address. It is kept for a year. Expired codes and devices and old log entries are deleted by the Laravel scheduler.
+
+### Newsletter
+
+- Campaigns arrive with their layout. They used to show their HTML tags.
+- A campaign is sent in the background, one recipient at a time: nobody receives it twice, and a send that was cut goes on. The scheduler (`schedule:run`) must run on the server for long lists.
+- A campaign with e-mail addresses only no longer ends with an error.
+- Each e-mail has an unsubscribe link, and the headers that mail services ask for. `APP_URL` must be the real address of the site.
+- A campaign can be tested, stopped, and sent again only to those it did not reach.
+- Imports take the whole file at once and leave out the lines that are wrong, already there or unsubscribed. One wrong line used to block them.
+- The sender of the SMS can be set with `TWILIO_FROM`.
+- Public subscription no longer tells whether an address is already subscribed, and is limited to 20 requests per minute.
 
 ### Search engines
 

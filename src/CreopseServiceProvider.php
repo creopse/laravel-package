@@ -64,6 +64,7 @@ use Creopse\Creopse\Console\Commands\Plugins\PluginMakeModel;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeRequest;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeSeeder;
 use Creopse\Creopse\Console\Commands\ScheduledCommand;
+use Creopse\Creopse\Console\Commands\SendNewsletter;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
 use Creopse\Creopse\Console\Commands\Update;
 use Creopse\Creopse\Database\Seeders\DatabaseSeeder;
@@ -196,6 +197,11 @@ class CreopseServiceProvider extends ServiceProvider
                 ->everyMinute()
                 ->withoutOverlapping();
 
+            // The campaigns that were launched and are not over
+            $schedule->command('creopse:send-newsletter')
+                ->everyMinute()
+                ->withoutOverlapping(5);
+
             // Delete password reset tokens that have expired every 15 minutes
             $schedule->command('auth:clear-resets')->everyFifteenMinutes();
 
@@ -327,6 +333,9 @@ class CreopseServiceProvider extends ServiceProvider
             $this->app->make(PluginManager::class)->bootAll();
         });
 
+        // Before the pages of the site, which could take the same path
+        $this->loadRoutesFrom(__DIR__.'/../routes/web/newsletter.php');
+
         // Load web routes
         Route::group([
             'middleware' => [
@@ -364,6 +373,7 @@ class CreopseServiceProvider extends ServiceProvider
                 Install::class,
                 Update::class,
                 AdminTwoFactor::class,
+                SendNewsletter::class,
                 ScheduledCommand::class,
                 GenerateThumbnails::class,
                 SyncPermissions::class,

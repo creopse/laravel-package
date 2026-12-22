@@ -31,3 +31,11 @@ parameters:
             identifier: argument.type
             message: '#^Parameter \$markdown of class Illuminate\\Mail\\Mailables\\Content constructor expects view-string\|null, string given\.$#'
             path: src/Mail/CommonMail.php
+        # Same limit for the views of the `views/` folder, which stay in the
+        # package: `creopse::` only exists once the provider has booted.
+        -
+            identifier: argument.type
+            message: '#expects view-string\|null, string given\.$#'
+            paths:
+                - src/Mail/NewsletterMail.php
+                - src/Http/Controllers/Newsletter/UnsubscribeController.php
