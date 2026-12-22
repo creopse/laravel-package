@@ -19,6 +19,7 @@ use Creopse\Creopse\Models\NewsCategory;
 use Creopse\Creopse\Models\NewsTag;
 use Creopse\Creopse\Models\Permalink;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
@@ -78,8 +79,13 @@ class DynamicPageController extends Controller
                             ),
                             'meta' => [
                                 'title' => Functions::trans($newsArticle->title).' - '.$appName,
-                                'description' => Functions::trans($newsArticle->summary),
+                                'description' => $this->getDescription($newsArticle->summary, $newsArticle->content),
                                 'url' => $request->url(),
+                                'type' => 'article',
+                                'headline' => Functions::trans($newsArticle->title),
+                                'author' => trim((string) $newsArticle->author?->fullname) ?: null,
+                                'publishedAt' => Carbon::parse($newsArticle->published_at ?? $newsArticle->created_at)->toIso8601String(),
+                                'updatedAt' => $newsArticle->updated_at?->toIso8601String(),
                                 'image' => Functions::replaceEmptySpaces($newsArticle->featured_image_url) ?? asset('assets/images/creopse/icon.svg'),
                             ],
                         ]);
@@ -115,8 +121,8 @@ class DynamicPageController extends Controller
                             'paginatedArticles' => new ArticleCollection($newsArticles),
                             'meta' => [
                                 'title' => Functions::trans($newsCategory->name).' - '.Lang::get('Category').' - '.$appName,
-                                'description' => Functions::trans($newsCategory->description),
-                                'url' => $request->url(),
+                                'description' => $this->getDescription($newsCategory->description),
+                                'url' => $this->getListUrl($request),
                             ],
                         ]);
                     } else {
@@ -146,8 +152,8 @@ class DynamicPageController extends Controller
                             'paginatedArticles' => new ArticleCollection($newsArticles),
                             'meta' => [
                                 'title' => Functions::trans($newsTag->name).' - '.Lang::get('News Tag').' - '.$appName,
-                                'description' => Functions::trans($newsTag->description),
-                                'url' => $request->url(),
+                                'description' => $this->getDescription($newsTag->description),
+                                'url' => $this->getListUrl($request),
                             ],
                         ]);
                     } else {
@@ -184,6 +190,35 @@ class DynamicPageController extends Controller
         }
 
         return $this->return404($request);
+    }
+
+    /**
+     * The first of these translated texts that is not empty, short and
+     * without tags, as the search engines show it.
+     */
+    private function getDescription(?string ...$texts): string
+    {
+        foreach ($texts as $text) {
+            // A space first, or the words of two paragraphs would stick
+            $plain = html_entity_decode(strip_tags(str_replace('<', ' <', Functions::trans($text))), ENT_QUOTES | ENT_HTML5);
+            $plain = Str::squish($plain);
+
+            if ($plain !== '') {
+                return Str::limit($plain, 200, '…', preserveWords: true);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Each page of a list has its own articles, so its own address.
+     */
+    private function getListUrl(Request $request): string
+    {
+        $page = Paginator::resolveCurrentPage();
+
+        return $request->url().($page > 1 ? "?page={$page}" : '');
     }
 
     /**

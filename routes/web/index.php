@@ -8,6 +8,7 @@ use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Controllers\Auth\EmailVerificationController;
 use Creopse\Creopse\Http\Controllers\Auth\PasswordResetController;
 use Creopse\Creopse\Http\Controllers\DynamicPageController;
+use Creopse\Creopse\Http\Controllers\SeoController;
 use Creopse\Creopse\Http\Middleware\CaptureSessionMetadata;
 use Creopse\Creopse\Http\Middleware\CompressResponse;
 use Creopse\Creopse\Http\Middleware\LogSessionHistory;
@@ -101,5 +102,11 @@ Route::get('/reset-password/{token}', [PasswordResetController::class, 'showRese
 
 Route::post('/reset-password', [PasswordResetController::class, 'submitResetForm'])
     ->middleware('guest')->name('password.update');
+
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])
+    ->withoutMiddleware($creopseRouteExcludedMiddleware)->name('sitemap');
+
+Route::get('/robots.txt', [SeoController::class, 'robots'])
+    ->withoutMiddleware($creopseRouteExcludedMiddleware)->name('robots');
 
 Route::feeds();

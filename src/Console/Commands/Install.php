@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Console\Commands;
 
+use Creopse\Creopse\Console\Concerns\PublishesSiteFiles;
 use Creopse\Creopse\Helpers\InstallationState;
 use Exception;
 use Illuminate\Encryption\Encrypter;
@@ -12,6 +13,8 @@ use Symfony\Component\Process\Process;
 
 class Install extends CreopseCommand
 {
+    use PublishesSiteFiles;
+
     /**
      * The name and signature of the console command.
      *
@@ -222,6 +225,7 @@ class Install extends CreopseCommand
         // Step 16: Publish admin
         $this->info('Publishing creopse admin...');
         $this->publishAdmin($force);
+        $this->removeDefaultRobotsFile();
 
         // Open the configuration wizard. Created here only, and never shipped
         // with the admin, so that republishing it cannot reopen the installer.
@@ -362,34 +366,6 @@ class Install extends CreopseCommand
             } catch (Exception $e) {
                 echo 'Error: '.$e->getMessage();
             }
-        }
-    }
-
-    /**
-     * Publish the admin panel, keeping the settings a site already has there.
-     *
-     * public/creopse is ignored by git: an API URL put back to the example
-     * domain would break the admin panel without showing in any diff.
-     */
-    private function publishAdmin(bool $force): void
-    {
-        $settings = [];
-
-        foreach (['config.jsonc', '.htaccess'] as $file) {
-            $path = public_path("creopse/{$file}");
-
-            if (File::exists($path)) {
-                $settings[$path] = File::get($path);
-            }
-        }
-
-        $this->call('vendor:publish', [
-            '--tag' => 'creopse-admin',
-            '--force' => $force,
-        ]);
-
-        foreach ($settings as $path => $content) {
-            File::put($path, $content);
         }
     }
 

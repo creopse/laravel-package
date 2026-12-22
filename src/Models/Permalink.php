@@ -40,4 +40,33 @@ class Permalink extends Model
     {
         return $this->belongsTo(Page::class, 'page_id');
     }
+
+    /**
+     * Address of a content under this permalink, or null when the content has
+     * no value for the parameter of the address.
+     */
+    public function urlOf(Model $content): ?string
+    {
+        $param = (string) $this->content_param;
+
+        $value = $content instanceof ContentModelItem && $param !== 'id'
+            ? data_get($content->content_model_data, ['index', $param])
+            : $content->getAttribute($param);
+
+        return is_scalar($value) && (string) $value !== ''
+            ? url(rtrim((string) $this->path_prefix, '/').'/'.rawurlencode((string) $value))
+            : null;
+    }
+
+    /**
+     * The permalink of the articles, looked up once per request.
+     */
+    public static function forArticles(): ?self
+    {
+        return once(fn () => self::query()
+            ->where('content_type', PermalinkContentType::NEWS_ARTICLE->value)
+            ->whereNotNull('page_id')
+            ->orderBy('id')
+            ->first());
+    }
 }

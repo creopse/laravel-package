@@ -64,6 +64,7 @@ use Creopse\Creopse\Console\Commands\Plugins\PluginMakeRequest;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeSeeder;
 use Creopse\Creopse\Console\Commands\ScheduledCommand;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
+use Creopse\Creopse\Console\Commands\Update;
 use Creopse\Creopse\Database\Seeders\DatabaseSeeder;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Middleware\CaptureSessionMetadata;
@@ -340,6 +341,8 @@ class CreopseServiceProvider extends ServiceProvider
 
         // Load views
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'creopse');
+        // Views the sites include, without having a copy of them
+        $this->loadViewsFrom(__DIR__.'/../views', 'creopse');
 
         // Load migrations
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
@@ -352,6 +355,7 @@ class CreopseServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 Install::class,
+                Update::class,
                 ScheduledCommand::class,
                 GenerateThumbnails::class,
                 SyncPermissions::class,

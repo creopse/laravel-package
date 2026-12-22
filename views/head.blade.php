@@ -1,0 +1,73 @@
+{{--
+    What the search engines and the social networks read. Included by the
+    `app.blade.php` of each site, so that a new version of Creopse improves it
+    without any change in the site.
+--}}
+@php
+    $props = $page['props'] ?? [];
+    // An empty value of the page leaves room to the one of the site
+    $meta = fn (string $key) => data_get($props, "meta.{$key}") ?: data_get($props, "defaultMeta.{$key}");
+    $url = $meta('url');
+    $title = $meta('title');
+    $description = $meta('description');
+    $image = $meta('image');
+    $isArticle = $meta('type') === 'article';
+
+    $information = data_get($props, 'appInformation');
+    $siteName = data_get(collect($information)->firstWhere('key', 'name'), 'value') ?: config('app.name');
+
+    $publisher = array_filter(['@type' => 'Organization', 'name' => $siteName, 'url' => url('/'), 'logo' => data_get($props, 'defaultMeta.image')]);
+
+    $structuredData = match (true) {
+        $isArticle => array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'Article',
+            'headline' => $meta('headline') ?: $title,
+            'description' => $description,
+            'image' => $image,
+            'datePublished' => $meta('publishedAt'),
+            'dateModified' => $meta('updatedAt'),
+            'author' => $meta('author') ? ['@type' => 'Person', 'name' => $meta('author')] : $publisher,
+            'publisher' => $publisher,
+            'mainEntityOfPage' => $url,
+        ]),
+        $url && rtrim($url, '/') === rtrim(url('/'), '/') => [
+            '@context' => 'https://schema.org',
+            '@type' => 'WebSite',
+            'name' => $siteName,
+            'url' => url('/'),
+            'publisher' => $publisher,
+        ],
+        default => null,
+    };
+@endphp
+@if($title)
+<link rel="icon" type="image/png" href="{{ $meta('favicon') }}" />
+
+<meta name="description" content="{{ $description }}" />
+<link rel="canonical" href="{{ $url }}" />
+@if(data_get($props, 'editor'))
+<meta name="robots" content="noindex" />
+@endif
+
+<meta property="og:site_name" content="{{ $siteName }}" />
+<meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) }}" />
+<meta property="og:title" content="{{ $title }}" />
+<meta property="og:description" content="{{ $description }}" />
+<meta property="og:image" content="{{ $image }}" />
+<meta property="og:url" content="{{ $url }}" />
+<meta property="og:type" content="{{ $isArticle ? 'article' : 'website' }}" />
+@if($isArticle)
+<meta property="article:published_time" content="{{ $meta('publishedAt') }}" />
+<meta property="article:modified_time" content="{{ $meta('updatedAt') }}" />
+@endif
+
+<meta name="twitter:title" content="{{ $title }}" />
+<meta name="twitter:description" content="{{ $description }}" />
+<meta name="twitter:image" content="{{ $image }}" />
+<meta name="twitter:card" content="summary_large_image" />
+@endif
+@if($structuredData)
+{{-- The hexadecimal form keeps a text from closing the tag --}}
+<script type="application/ld+json">{!! json_encode($structuredData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+@endif
