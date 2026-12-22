@@ -5,7 +5,6 @@ namespace Creopse\Creopse\Models;
 use Creopse\Creopse\Enums\NewsArticleStatus;
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Helpers\Functions;
-use Creopse\Creopse\Http\Resources\UserResource;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -170,20 +169,28 @@ class NewsArticle extends Model implements Feedable
     }
 
     /**
+     * Address of the article on the site, or null when no permalink leads to
+     * the articles.
+     */
+    public function publicUrl(): ?string
+    {
+        return Permalink::forArticles()?->urlOf($this);
+    }
+
+    /**
      * Create a new feed item for the current article.
      */
     public function toFeedItem(): FeedItem
     {
-        $author = new UserResource($this->author);
-
         return FeedItem::create([
             'id' => $this->id,
             'title' => Functions::trans($this->title),
             'summary' => Functions::trans($this->summary),
             'content' => Functions::trans($this->content),
             'updated' => Carbon::parse($this->published_at ?? $this->updated_at),
-            'link' => url('article', $this->slug),
-            'authorName' => $author->fullname,
+            'link' => $this->publicUrl() ?? url('article', $this->slug),
+            // The account of the author may have been deleted
+            'authorName' => trim((string) $this->author?->fullname) ?: (string) config('app.name'),
             'categories' => $this->categories->pluck('name')->map(function ($name) {
                 return Functions::trans($name);
             })->all(),

@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-One migration adds an index to the visits table: run `php artisan migrate`. The admin panel does not change.
+From this version, one command updates the admin panel and the database, and keeps the settings of the panel and the files of the site:
+
+```bash
+composer require "creopse/creopse:^0.3" -W
+php artisan creopse:update
+```
+
+One migration adds an index to the visits table. The admin panel does not change.
 
 ### Check after upgrading
 
@@ -11,6 +18,16 @@ One migration adds an index to the visits table: run `php artisan migrate`. The 
 - **Authors of content items and menu contents.** Their e-mail, phone and other account data are no longer sent. The name and the avatar remain.
 - **User profiles.** `/api/user-profile` lets a user write only their own profile, unless they can create or edit users. This controller is copied into each site: in an existing site, apply the change to `app/Http/Controllers/UserProfileController.php`.
 - **Order and filters on `index.<key>`.** Numbers are now sorted and compared as numbers. A site that worked around the previous order (9 after 100), for example with leading zeros, keeps working.
+
+### Search engines
+
+- `/sitemap.xml` lists the pages of the menus and the published contents that have a permalink. `/robots.txt` gives its address. A file of the same name in `public/` replaces either of them. `creopse:update` removes a `robots.txt` that holds no rule, like the one of a new Laravel project.
+- Articles are presented as articles to the search engines and the social networks, with their author and dates, and the home page as the site.
+- An article without a summary is described by the start of its text, and an empty description by the one of the site.
+- Each page of a category or a tag has its own canonical address. They all gave the one of the first page, which hid the others.
+- The RSS feed links to the permalink of the articles instead of always `/article/<slug>`. An article whose author was deleted no longer breaks it.
+
+These tags are now in a view of the package. In an existing site, replace the `<!-- Meta -->` block of `resources/views/app.blade.php`, from `@if(isset(...))` to `@endif`, with `@include('creopse::head')`. Keep the `<title>` further down.
 
 ### Faster sites
 
