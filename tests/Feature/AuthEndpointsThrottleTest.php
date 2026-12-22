@@ -43,3 +43,13 @@ it('throttles repeated password reset link requests', function () {
         'email' => 'nobody@example.com',
     ])->assertStatus(429);
 });
+
+it('counts the codes apart from the sign-ins', function () {
+    foreach (range(1, 10) as $i) {
+        $this->postJson('/api/auth/login/code', ['token' => 'x', 'code' => '000000'])->assertForbidden();
+    }
+
+    $this->postJson('/api/auth/login/code', ['token' => 'x', 'code' => '000000'])->assertStatus(429);
+    $this->postJson('/api/auth/login/code/resend', ['token' => 'x'])->assertForbidden();
+    $this->postJson('/api/auth/login', ['id' => 'nobody', 'password' => 'x'])->assertForbidden();
+});

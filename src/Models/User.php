@@ -3,7 +3,9 @@
 namespace Creopse\Creopse\Models;
 
 use Creopse\Creopse\Database\Factories\UserFactory;
+use Creopse\Creopse\Enums\AccessGuard;
 use Creopse\Creopse\Enums\ProfileType;
+use Creopse\Creopse\Enums\UserRole;
 use Illuminate\Auth\Passwords\CanResetPassword as CanResetPasswordTrait;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\CanResetPassword;
@@ -163,6 +165,20 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
     }
 
     /**
+     * Whether the account manages the site, and does not only visit it: it has
+     * an admin profile, or a permission that members of the site do not have.
+     */
+    public function hasAdminAccess(): bool
+    {
+        return $this->profile_type === ProfileType::ADMIN->value
+            || $this->getAllPermissions()
+                ->where('guard_name', AccessGuard::ADMIN->value)
+                ->pluck('name')
+                ->diff(UserRole::USER->defaultPermissions())
+                ->isNotEmpty();
+    }
+
+    /**
      * Sign the user out everywhere: delete their API tokens and, when
      * sessions are stored in the database, their web sessions. Sessions
      * kept by another driver can't be listed per user - they are still
@@ -173,6 +189,9 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
      */
     public function revokeAllSessions(?string $exceptSessionId = null, ?int $exceptTokenId = null): void
     {
+        // The next sign-in asks for a code again, on every device
+        TrustedDevice::where('user_id', $this->id)->delete();
+
         $this->tokens()
             ->when($exceptTokenId, fn ($query) => $query->whereKeyNot($exceptTokenId))
             ->delete();

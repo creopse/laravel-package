@@ -5,6 +5,7 @@ namespace Creopse\Creopse;
 use App\Http\Middleware\EncryptCookies;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\VerifyCsrfToken;
+use Creopse\Creopse\Console\Commands\AdminTwoFactor;
 use Creopse\Creopse\Console\Commands\Content\ContentModel\MakeContentModel;
 use Creopse\Creopse\Console\Commands\Content\ContentModel\MakeContentModelItem;
 use Creopse\Creopse\Console\Commands\Content\ContentModel\RemoveContentModel;
@@ -84,10 +85,13 @@ use Creopse\Creopse\Models\Ad;
 use Creopse\Creopse\Models\AdIdentifier;
 use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\ContentModel;
+use Creopse\Creopse\Models\LoginCode;
+use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\Menu;
 use Creopse\Creopse\Models\MenuItem;
 use Creopse\Creopse\Models\MenuItemGroup;
 use Creopse\Creopse\Models\MenuLocation;
+use Creopse\Creopse\Models\TrustedDevice;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\VideoSetting;
 use Creopse\Creopse\Traits\DetectsLaravelVersion;
@@ -194,6 +198,9 @@ class CreopseServiceProvider extends ServiceProvider
 
             // Delete password reset tokens that have expired every 15 minutes
             $schedule->command('auth:clear-resets')->everyFifteenMinutes();
+
+            // Expired codes and devices, and what is older than a year in the log
+            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class]])->daily();
         });
 
         // Hook into the application's exception handler
@@ -356,6 +363,7 @@ class CreopseServiceProvider extends ServiceProvider
             $this->commands([
                 Install::class,
                 Update::class,
+                AdminTwoFactor::class,
                 ScheduledCommand::class,
                 GenerateThumbnails::class,
                 SyncPermissions::class,

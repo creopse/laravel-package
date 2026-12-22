@@ -2,9 +2,12 @@
 
 namespace Creopse\Creopse\Http\Controllers\Auth;
 
+use Creopse\Creopse\Enums\LoginLogEvent;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Events\Auth\UserLoggedOutEvent;
 use Creopse\Creopse\Http\Controllers\Controller;
+use Creopse\Creopse\Models\LoginLog;
+use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Traits\DetectsMobileRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +24,7 @@ class LogoutController extends Controller
     public function __invoke(Request $request, string $guard = 'web'): JsonResponse
     {
         $userId = $request->user()->id;
+        LoginLog::record(LoginLogEvent::LOGOUT, User::find($userId), $request);
 
         if ($this->isMobileRequest($request)) {
             $token = $request->user()->currentAccessToken();

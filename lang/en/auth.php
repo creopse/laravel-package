@@ -14,6 +14,12 @@ return [
     'email_verified_successfully' => 'Email successfully verified',
     'email_verified_successfully_text' => 'Your email address has been successfully verified. You can now access all the features.',
     'failed' => 'These credentials do not match our records.',
+    'login_code' => [
+        'subject' => 'Your sign-in code for :name',
+        'intro' => 'Here is the code to sign in to :name:',
+        'validity' => 'It is valid for :minutes minutes and can be used once.',
+        'warning' => 'If you are not trying to sign in, someone knows your password: change it, and do not give this code to anyone.',
+    ],
     'password' => 'The password is incorrect.',
     'password_reset' => 'Password reset',
     'reset_password' => 'Reset password',

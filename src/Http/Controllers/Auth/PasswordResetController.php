@@ -2,11 +2,13 @@
 
 namespace Creopse\Creopse\Http\Controllers\Auth;
 
+use Creopse\Creopse\Enums\LoginLogEvent;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Helpers\PasswordPolicy;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\AppInformation;
+use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
@@ -97,7 +99,9 @@ class PasswordResetController extends Controller
                 // Whoever had access before the reset - possibly the reason
                 // for it - is signed out. The broker's model is the host
                 // app's, hence the lookup.
-                User::findOrFail($user->getAuthIdentifier())->revokeAllSessions();
+                $account = User::findOrFail($user->getAuthIdentifier());
+                $account->revokeAllSessions();
+                LoginLog::record(LoginLogEvent::PASSWORD_RESET, $account, $request);
 
                 event(new PasswordReset($user));
             }
@@ -157,7 +161,9 @@ class PasswordResetController extends Controller
         // password. The ones this request uses are kept.
         $currentToken = $request->bearerToken() ? PersonalAccessToken::findToken($request->bearerToken()) : null;
 
-        User::findOrFail($user->id)->revokeAllSessions(
+        $account = User::findOrFail($user->id);
+        LoginLog::record(LoginLogEvent::PASSWORD_CHANGED, $account, $request);
+        $account->revokeAllSessions(
             $request->hasSession() ? $request->session()->getId() : null,
             $currentToken?->id,
         );
@@ -209,7 +215,7 @@ class PasswordResetController extends Controller
         // database. Otherwise we will parse the error and return the response.
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (User $user, string $password) {
+            function (User $user, string $password) use ($request) {
                 $user->forceFill([
                     'password' => Hash::make($password),
                 ])->setRememberToken(Str::random(60));
@@ -217,6 +223,7 @@ class PasswordResetController extends Controller
                 $user->save();
 
                 $user->revokeAllSessions();
+                LoginLog::record(LoginLogEvent::PASSWORD_RESET, $user, $request);
 
                 event(new PasswordReset($user));
             }

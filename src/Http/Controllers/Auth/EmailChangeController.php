@@ -2,10 +2,13 @@
 
 namespace Creopse\Creopse\Http\Controllers\Auth;
 
+use Creopse\Creopse\Enums\LoginLogEvent;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Mail\CommonMail;
+use Creopse\Creopse\Models\LoginLog;
+use Creopse\Creopse\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -57,6 +60,8 @@ class EmailChangeController extends Controller
         $user->email = $request->email;
         $user->email_verified_at = null;
         $user->save();
+
+        LoginLog::record(LoginLogEvent::EMAIL_CHANGED, User::find($user->id), $request);
 
         Mail::to($user)->queue(new CommonMail(
             [

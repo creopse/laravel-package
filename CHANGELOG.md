@@ -9,7 +9,7 @@ composer require "creopse/creopse:^0.3" -W
 php artisan creopse:update
 ```
 
-One migration adds an index to the visits table. The admin panel does not change.
+One migration adds an index to the visits table, another the tables of the sign-in codes and log.
 
 ### Check after upgrading
 
@@ -18,6 +18,14 @@ One migration adds an index to the visits table. The admin panel does not change
 - **Authors of content items and menu contents.** Their e-mail, phone and other account data are no longer sent. The name and the avatar remain.
 - **User profiles.** `/api/user-profile` lets a user write only their own profile, unless they can create or edit users. This controller is copied into each site: in an existing site, apply the change to `app/Http/Controllers/UserProfileController.php`.
 - **Order and filters on `index.<key>`.** Numbers are now sorted and compared as numbers. A site that worked around the previous order (9 after 100), for example with leading zeros, keeps working.
+
+### Signing in to the admin panel
+
+- The settings of the panel can ask for a code received by e-mail after the password. It is off by default, and turning it on requires a code that has arrived: a site whose e-mails do not work cannot lock everyone out. If they stop working later, `php artisan creopse:admin-two-factor off` on the server turns it off.
+- It applies to every account that manages the site, on the panel, on the site and on a mobile application, whatever the sign-in method. The accounts of visitors are not concerned.
+- The code is valid for 15 minutes, once, with 5 attempts. A browser can be remembered for 30 days. The account page lists these browsers, and a new password forgets them all.
+- `POST /api/auth/login`, and the sign-ins with Google, Apple and a phone, then answer 403 with `auth/code_required` and a token to send with the code to `/api/auth/login/code`. A site or an application where these accounts sign in has to handle it before the setting is turned on.
+- A log shows the sign-ins of these accounts, the refused ones, the codes, and the changes of password and e-mail address. It is kept for a year. Expired codes and devices and old log entries are deleted by the Laravel scheduler.
 
 ### Search engines
 
