@@ -2,17 +2,18 @@
 
 namespace Creopse\Creopse\Http\Controllers\Content;
 
-use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\ContentVersion;
 use Creopse\Creopse\Services\ContentDiff;
 use Creopse\Creopse\Services\ContentHistory;
-use Illuminate\Database\Eloquent\Model;
+use Creopse\Creopse\Traits\FindsVersionedContent;
 use Illuminate\Http\Request;
 
 class ContentVersionController extends Controller
 {
+    use FindsVersionedContent;
+
     public function __construct(
         private readonly ContentHistory $history,
         private readonly ContentDiff $diff,
@@ -69,15 +70,6 @@ class ContentVersionController extends Controller
         $this->history->restore($this->version($type, $key, $version));
 
         return $this->sendResponse(null, ResponseStatusCode::OK, 'Version restored successfully');
-    }
-
-    private function subject(Request $request, string $type, string $key): Model
-    {
-        $permission = $type === ContentHistory::ARTICLE ? PermissionList::MANAGE_NEWS : PermissionList::MANAGE_CONTENT;
-
-        abort_unless((bool) $request->user()?->can($permission->value), ResponseStatusCode::FORBIDDEN->value);
-
-        return $this->history->find($type, $key) ?? abort(ResponseStatusCode::NOT_FOUND->value);
     }
 
     private function version(string $type, string $key, int $id): ContentVersion

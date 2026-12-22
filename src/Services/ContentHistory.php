@@ -149,7 +149,7 @@ class ContentHistory
     }
 
     /**
-     * Forget a deleted content.
+     * Forget a deleted content, along with its draft.
      */
     public function forget(string $type, int|string $key): void
     {
@@ -158,6 +158,8 @@ class ContentHistory
         if ($type === self::PAGE) {
             ContentVersion::where('type', self::SECTION)->where('key', 'like', "{$key}:%")->delete();
         }
+
+        app(ContentDrafts::class)->forget($type, $key);
     }
 
     /**

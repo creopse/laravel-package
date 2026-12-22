@@ -126,8 +126,8 @@ class SectionController extends Controller
             return $refusal;
         }
 
-        $this->history()->track(ContentHistory::SECTION, $contentKey, function () use ($request, $section) {
-            $section->update($request->except(['data_source_page_id', 'data_source_link_id', 'data', 'settings', 'link_title', 'link_id', 'page_id', 'base_updated_at']));
+        $this->history()->track(ContentHistory::SECTION, $contentKey, function () use ($request, $section, $contentKey) {
+            $section->update($request->except(['data_source_page_id', 'data_source_link_id', 'data', 'settings', 'link_title', 'link_id', 'page_id', 'base_updated_at', 'draft_revision']));
 
             $sectionData = $request->input('data');
             $sectionLinkId = $request->input('data_source_link_id');
@@ -169,6 +169,8 @@ class SectionController extends Controller
                     $pageSection->save();
                 }
             }
+
+            $this->forgetPublishedDraft($request, ContentHistory::SECTION, $contentKey);
         });
 
         // The next change of the same editor starts from this one

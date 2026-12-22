@@ -307,11 +307,13 @@ class ContentModelItemController extends Controller
         }
 
         $this->history()->track(ContentHistory::ITEM, $contentModelItem->id, function () use ($request, $contentModelItem) {
-            $contentModelItem->update($request->except(['related_items', 'base_updated_at']));
+            $contentModelItem->update($request->except(['related_items', 'base_updated_at', 'draft_revision']));
 
             if ($request->has('related_items')) {
                 $this->attachRelationships($contentModelItem, $request->input('related_items'));
             }
+
+            $this->forgetPublishedDraft($request, ContentHistory::ITEM, $contentModelItem->id);
         });
 
         return $this->sendResponse(

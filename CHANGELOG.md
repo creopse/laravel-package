@@ -9,7 +9,7 @@ composer require "creopse/creopse:^0.3" -W
 php artisan creopse:update
 ```
 
-One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends, a fourth that of the content versions.
+One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends, a fourth that of the content versions, a fifth that of the drafts.
 
 ### Check after upgrading
 
@@ -36,6 +36,14 @@ One migration adds an index to the visits table, another the tables of the sign-
 - Two people editing the same content no longer erase each other's work unseen: the second one is told who saved it and when, and chooses.
 - An application can use the same protection: send the `updated_at` it started from as `base_updated_at`. The API answers 409 with `content/changed` when the content has changed since. Without it, nothing changes.
 - Moving pages or items no longer changes their `updated_at`.
+
+### Drafts
+
+- The changes of a published article, of an active content model item, of a page section and of the order and visibility of a page's sections can be saved as a draft. The site keeps showing the published version until **Publish**.
+- A content has one draft, on the server: it is found again from another device, and shared by those who can edit the content. Someone who would replace a draft they have not seen is told so first.
+- The lists show the contents with unpublished changes. The visual editor previews the drafts of the whole page and publishes them together.
+- A draft is not part of the history: deleting it or replacing it loses it.
+- Adding a section to a page or removing one still applies at once, as do the menus and the settings.
 
 ### Newsletter
 

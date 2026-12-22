@@ -9,6 +9,8 @@ enum ResponseErrorCode: string
     // Content
     case CONTENT_CHANGED = 'content/changed';
 
+    case DRAFT_CHANGED = 'content/draft_changed';
+
     // Newsletter
     case NEWSLETTER_ALREADY_SENDING = 'newsletter/already_sending';
     case NEWSLETTER_NO_RECIPIENT = 'newsletter/no_recipient';
