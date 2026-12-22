@@ -2,6 +2,8 @@
 
 namespace Creopse\Creopse\Models;
 
+use Creopse\Creopse\Enums\MediaFileType;
+use Creopse\Creopse\Services\ImageVariants;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,5 +46,21 @@ class MediaFile extends Model
         }
 
         return null;
+    }
+
+    /**
+     * The lighter image to list the file with, when there is one.
+     */
+    public function getThumbnailUrlAttribute(): ?string
+    {
+        // An enum until the file just created is read again
+        $type = $this->getAttribute('type');
+        $type = $type instanceof MediaFileType ? $type : MediaFileType::tryFrom((int) $type);
+
+        if (! $this->path || ! in_array($type, [MediaFileType::IMAGE, MediaFileType::VIDEO], true)) {
+            return null;
+        }
+
+        return app(ImageVariants::class)->preview($this->path, $type === MediaFileType::VIDEO);
     }
 }

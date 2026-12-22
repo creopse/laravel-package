@@ -1441,6 +1441,12 @@ parameters:
 			path: src/Http/Resources/MediaFileResource.php
 
 		-
+			message: '#^Access to an undefined property Creopse\\Creopse\\Http\\Resources\\MediaFileResource\:\:\$thumbnail_url\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Http/Resources/MediaFileResource.php
+
+		-
 			message: '#^Access to an undefined property Creopse\\Creopse\\Http\\Resources\\MediaFileResource\:\:\$mime_type\.$#'
 			identifier: property.notFound
 			count: 1

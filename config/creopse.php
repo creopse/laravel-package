@@ -140,6 +140,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | WebP Copies of the Images
+    |--------------------------------------------------------------------------
+    |
+    | Each JPEG, PNG or WebP image sent to the site gets lighter WebP copies: one
+    | in the original size, up to max_width pixels wide, and one in each size of
+    | config/thumbnail_sizes.php. The image itself is kept as it is.
+    |
+    | After changing these values, run:
+    | php artisan creopse:generate-thumbnails --force
+    |
+    */
+    'images' => [
+        'webp' => env('CREOPSE_IMAGES_WEBP', true),
+        'webp_quality' => env('CREOPSE_IMAGES_WEBP_QUALITY', 82),
+        'max_width' => env('CREOPSE_IMAGES_MAX_WIDTH', 1920),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Phone Authentication Provider
     |--------------------------------------------------------------------------
     |

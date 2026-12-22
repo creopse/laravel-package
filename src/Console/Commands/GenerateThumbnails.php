@@ -2,10 +2,9 @@
 
 namespace Creopse\Creopse\Console\Commands;
 
+use Creopse\Creopse\Services\ImageVariants;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
 
 class GenerateThumbnails extends CreopseCommand
 {
@@ -15,7 +14,7 @@ class GenerateThumbnails extends CreopseCommand
      * @var string
      */
     protected $signature = 'creopse:generate-thumbnails
-                            {--force : Regenerate even if thumbnail already exists}
+                            {--force : Create them again even if they are up to date}
                             {--path= : Specific path in storage/app/public}';
 
     /**
@@ -23,105 +22,61 @@ class GenerateThumbnails extends CreopseCommand
      *
      * @var string
      */
-    protected $description = 'Generate thumbnails (small, medium, large) for all images';
-
-    protected array $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+    protected $description = 'Create the thumbnails and the WebP copies of all the images';
 
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(ImageVariants $variants)
     {
-        $this->info('Generating thumbnails...');
-
-        $disk = Storage::disk('public');
-        $searchPath = $this->option('path') ?: '';
-        $force = $this->option('force');
-
-        // Create thumbnail directories
-        $sizes = config('thumbnail_sizes');
-        $manager = new ImageManager(new Driver);
-
-        foreach (array_keys($sizes) as $size) {
-            $thumbnailPath = "thumbnails/{$size}";
-            if (! $disk->exists($thumbnailPath)) {
-                $disk->makeDirectory($thumbnailPath);
-                $this->info("✓ Directory created: {$thumbnailPath}");
-            }
+        if (config('creopse.images.webp', true) && ! ImageVariants::canWriteWebp()) {
+            $this->warn('The GD extension of this server cannot write WebP images: only the thumbnails will be created.');
         }
 
-        // Get all files recursively
-        $files = $disk->allFiles($searchPath);
-        $imageFiles = collect($files)->filter(function ($file) {
-            // Ignore files in thumbnails directory
-            if (str_starts_with($file, 'thumbnails/')) {
-                return false;
-            }
+        $images = collect(Storage::disk('public')->allFiles($this->option('path') ?: ''))
+            ->filter(fn (string $file) => ImageVariants::supports($file));
 
-            $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-
-            return in_array($extension, $this->allowedExtensions);
-        });
-
-        if ($imageFiles->isEmpty()) {
+        if ($images->isEmpty()) {
             $this->warn('No images found.');
 
             return Command::SUCCESS;
         }
 
-        $this->info("{$imageFiles->count()} image(s) found");
+        $this->info("{$images->count()} image(s) found");
 
-        $bar = $this->output->createProgressBar($imageFiles->count() * count($sizes));
+        $bar = $this->output->createProgressBar($images->count());
         $bar->start();
 
         $generated = 0;
         $skipped = 0;
-        $errors = 0;
+        $errors = [];
 
-        foreach ($imageFiles as $file) {
-            $filename = basename($file);
-            $fullPath = storage_path("app/public/{$file}");
+        foreach ($images as $image) {
+            $result = $variants->generate($image, (bool) $this->option('force'));
 
-            foreach ($sizes as $size => $dimensions) {
-                $thumbnailPath = "thumbnails/{$size}/{$filename}";
-                $thumbnailFullPath = storage_path("app/public/{$thumbnailPath}");
+            $generated += $result['generated'];
+            $skipped += $result['skipped'];
 
-                // Check if thumbnail already exists
-                if (! $force && $disk->exists($thumbnailPath)) {
-                    $skipped++;
-                    $bar->advance();
-
-                    continue;
-                }
-
-                try {
-                    // Generate thumbnail
-                    $manager->read($fullPath)
-                        ->scaleDown(width: $dimensions['width'])
-                        ->save($thumbnailFullPath);
-
-                    $generated++;
-                } catch (\Exception $e) {
-                    $errors++;
-                    $this->newLine();
-                    $this->error("Error for {$file}: ".$e->getMessage());
-                }
-
-                $bar->advance();
+            if ($result['error']) {
+                $errors[] = "{$image}: {$result['error']}";
             }
+
+            $bar->advance();
         }
 
         $bar->finish();
         $this->newLine(2);
 
-        // Summary
-        $this->info('✓ Generation completed!');
+        foreach ($errors as $error) {
+            $this->error($error);
+        }
+
         $this->table(
             ['Status', 'Count'],
             [
                 ['Generated', $generated],
-                ['Skipped (existing)', $skipped],
-                ['Errors', $errors],
+                ['Skipped (up to date)', $skipped],
+                ['Errors', count($errors)],
             ]
         );
 

@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Console\Commands\Media;
 
 use Creopse\Creopse\Console\Commands\CreopseCommand;
 use Creopse\Creopse\Models\MediaFile;
+use Creopse\Creopse\Services\ImageVariants;
 use Creopse\Creopse\Traits\HandlesMediaProcessing;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -62,6 +63,8 @@ class ReplaceMediaFile extends CreopseCommand
         }
 
         if (! Storage::disk('public')->exists($mediaFile->path) || Storage::disk('public')->delete($mediaFile->path)) {
+            app(ImageVariants::class)->delete($mediaFile->path);
+
             $file = new \Illuminate\Http\File($localPath);
             $result = $this->storeAndProcessMediaFile($file, $this->option('folder'));
 

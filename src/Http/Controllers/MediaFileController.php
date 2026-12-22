@@ -8,6 +8,7 @@ use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Resources\MediaFileResource;
 use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Rules\SafeUpload;
+use Creopse\Creopse\Services\ImageVariants;
 use Creopse\Creopse\Traits\HandlesMediaProcessing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -231,6 +232,8 @@ class MediaFileController extends Controller
         }
 
         if (! Storage::disk('public')->exists($mediaFile->path) || Storage::disk('public')->delete($mediaFile->path)) {
+            app(ImageVariants::class)->delete($mediaFile->path);
+
             /** @var UploadedFile $newFile */
             $newFile = $request->file('file');
 
@@ -292,6 +295,8 @@ class MediaFileController extends Controller
         $deleted = Storage::disk('public')->delete($request->input('path'));
 
         if ($deleted) {
+            app(ImageVariants::class)->delete((string) $request->input('path'));
+
             return $this->sendResponse(
                 [
                     'path' => $request->input('path'),
