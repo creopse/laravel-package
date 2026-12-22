@@ -6,6 +6,7 @@
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
+use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Models\MenuLocation;
 use Creopse\Creopse\Models\User;
 use Laravel\Sanctum\Sanctum;
@@ -53,6 +54,36 @@ it('applies nested data filters', function (string $method) {
 
     expect($this->{$method}('/api/content-model/items?'.$query)->assertOk()->json('data.*.title'))->toBe(['A']);
 })->with('request kinds');
+
+it('sorts on an indexed field', function () {
+    foreach (['A' => 100, 'B' => 9, 'C' => 20] as $title => $price) {
+        ContentModelItem::where('title', $title)->sole()->update(['content_model_data' => ['index' => ['price' => $price]]]);
+    }
+
+    expect($this->get('/api/content-model/items?contentModelName=guides&sortBy=index.price')->assertOk()->json('data.*.title'))
+        ->toBe(['B', 'C', 'A']);
+});
+
+it('ignores the data filters it cannot read', function (array $filter) {
+    $query = http_build_query(['contentModelName' => 'guides', 'dataFilters' => [$filter]]);
+
+    expect($this->get('/api/content-model/items?'.$query)->assertOk()->json('data'))->toHaveCount(3);
+})->with([
+    'a list as value' => [['key' => 'city', 'value' => ['Cotonou'], 'operator' => 'like']],
+    'a forged key' => [['key' => "city' OR 1=1", 'value' => 'Cotonou']],
+    'an unknown operator' => [['key' => 'city', 'value' => 'Cotonou', 'operator' => 'regexp']],
+]);
+
+it('combines the search of the media library with its other filters', function () {
+    $this->actingAs(tap(User::factory()->create())->givePermissionTo(array_column(PermissionList::cases(), 'value')), 'sanctum');
+
+    MediaFile::create(['name' => 'beach.jpg', 'path' => 'a', 'size' => 10]);
+    MediaFile::create(['name' => 'beach.mp4', 'path' => 'b', 'size' => 5000]);
+    MediaFile::create(['name' => 'forest.mp4', 'path' => 'c', 'size' => 5000]);
+
+    expect($this->get('/api/media-files?pageSize=10&query=beach&minSize=100')->assertOk()->json('data.mediaFiles.*.name'))
+        ->toBe(['beach.mp4']);
+});
 
 it('paginates the resources sharing the CRUD trait', function (string $method) {
     MenuLocation::create(['name' => 'Header', 'description' => 'Top']);

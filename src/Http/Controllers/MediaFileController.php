@@ -38,8 +38,10 @@ class MediaFileController extends Controller
             $mediaFiles = MediaFile::query();
 
             if ($query) {
-                $mediaFiles = $mediaFiles->where('name', 'like', '%'.$query.'%')
-                    ->orWhere('title', 'like', '%'.$query.'%');
+                $mediaFiles = $mediaFiles->where(function ($q) use ($query) {
+                    $q->where('name', 'like', '%'.$query.'%')
+                        ->orWhere('title', 'like', '%'.$query.'%');
+                });
             }
 
             if ($minSize) {

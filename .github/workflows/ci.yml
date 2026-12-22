@@ -45,6 +45,66 @@ jobs:
       - name: Run tests
         run: composer test
 
+  tests:
+    name: Laravel ${{ matrix.laravel }}, PHP ${{ matrix.php }}, ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest PHP version of each supported Laravel, and a recent one
+        laravel: ['11', '12', '13']
+        database: ['mysql:8.4']
+        include:
+          - { laravel: '11', php: '8.2', testbench: '9' }
+          - { laravel: '12', php: '8.4', testbench: '10' }
+          - { laravel: '13', php: '8.5', testbench: '11' }
+          - { laravel: '13', php: '8.3', testbench: '11', database: 'mariadb:10.11' }
+
+    services:
+      database:
+        image: ${{ matrix.database }}
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: creopse_test
+        ports: ['3306:3306']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Get composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ matrix.php }}-laravel-${{ matrix.laravel }}-${{ hashFiles('**/composer.json') }}
+          restore-keys: ${{ runner.os }}-composer-${{ matrix.php }}-
+
+      - name: Install Laravel ${{ matrix.laravel }}
+        run: |
+          composer require --dev --no-update --no-interaction "laravel/framework:^${{ matrix.laravel }}.0" "orchestra/testbench:^${{ matrix.testbench }}.0"
+          composer update --prefer-dist --no-interaction --no-progress
+        env:
+          # Laravel 11 no longer gets security fixes: Composer refuses to
+          # install it. This throwaway install only runs the tests.
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.laravel == '11' && '1' || '0' }}
+
+      - name: Wait for the database
+        run: timeout 60 sh -c 'until mysqladmin ping -h127.0.0.1 -uroot --silent; do sleep 1; done'
+
+      - name: Run tests
+        run: composer test
+        env:
+          TEST_DB: mysql
+
   static-analysis:
     runs-on: ubuntu-latest
 
