@@ -66,6 +66,11 @@ One migration adds an index to the visits table, another the tables of the sign-
 
 These tags are now in a view of the package. In an existing site, replace the `<!-- Meta -->` block of `resources/views/app.blade.php`, from `@if(isset(...))` to `@endif`, with `@include('creopse::head')`. Keep the `<title>` further down.
 
+### Dashboard
+
+- The dashboard lists the pending articles, the contents with unpublished changes and the comments of the last 7 days, with a link to each. Everyone sees what they can manage, and nothing shows when nothing waits.
+- `GET /api/pending-content` gives the same to those who can see the dashboard.
+
 ### Images
 
 - Each JPEG, PNG or WebP image gets lighter WebP copies, one per size. The images themselves are not changed. The `Image` component of the sites shows these copies, and the image itself when one is missing.

@@ -31,6 +31,8 @@ Route::middleware('auth:sanctum')->group(function () use ($viewDashboard, $viewN
 
     Route::get('/visits', [StatsController::class, 'getVisits'])->middleware($viewDashboard)->name('visits');
 
+    Route::get('/pending-content', [StatsController::class, 'getPendingContent'])->middleware($viewDashboard)->name('pending-content');
+
     Route::get('/visitors', [StatsController::class, 'getVisitors'])->middleware($viewDashboard)->name('visitors');
 
     Route::name('count.')->prefix('/count')->group(function () use ($viewDashboard, $viewNewsStats, $viewMediaStats) {
