@@ -106,11 +106,11 @@ class PendingContent
                 ...match ($draft['type']) {
                     // The title of an item can be one of its fields
                     ContentHistory::ITEM => [
-                        'contentModelData' => $items[$draft['id']]?->content_model_data,
+                        'contentModelData' => $items[$draft['id']]->content_model_data,
                         'contentModel' => [
-                            'id' => $items[$draft['id']]?->contentModel?->id,
-                            'title' => $items[$draft['id']]?->contentModel?->title,
-                            'titleFieldName' => $items[$draft['id']]?->contentModel?->title_field_name,
+                            'id' => $items[$draft['id']]->contentModel?->id,
+                            'title' => $items[$draft['id']]->contentModel?->title,
+                            'titleFieldName' => $items[$draft['id']]->contentModel?->title_field_name,
                         ],
                     ],
                     ContentHistory::PAGE => ['slug' => $slugs[$draft['id']]],
