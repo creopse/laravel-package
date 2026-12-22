@@ -155,4 +155,17 @@ return [
     */
     'phone_auth_provider' => env('CREOPSE_PHONE_AUTH_PROVIDER'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Content Versions
+    |--------------------------------------------------------------------------
+    |
+    | How many versions of each article, content model item, page and page
+    | section are kept. The oldest ones are deleted. 0 turns the history off.
+    |
+    | Default: 30
+    |
+    */
+    'content_versions' => env('CREOPSE_CONTENT_VERSIONS', 30),
+
 ];

@@ -9,11 +9,15 @@ use Creopse\Creopse\Http\Resources\Content\PageBasicResource;
 use Creopse\Creopse\Http\Resources\Content\PageResource;
 use Creopse\Creopse\Models\Page;
 use Creopse\Creopse\Models\PageSection;
+use Creopse\Creopse\Services\ContentHistory;
+use Creopse\Creopse\Traits\ProtectsContent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PageController extends Controller
 {
+    use ProtectsContent;
+
     /**
      * Display a listing of the resource.
      */
@@ -100,8 +104,12 @@ class PageController extends Controller
      */
     public function update(Request $request, Page $page)
     {
-        DB::transaction(function () use ($request, $page) {
-            $page->update($request->except(['sections', 'sections_ids', 'removed_sections_ids']));
+        if ($refusal = $this->refuseIfChanged($request, ContentHistory::PAGE, $page->id)) {
+            return $refusal;
+        }
+
+        $this->history()->track(ContentHistory::PAGE, $page->id, function () use ($request, $page) {
+            $page->update($request->except(['sections', 'sections_ids', 'removed_sections_ids', 'base_updated_at']));
 
             $attachSections = function ($sectionIds) use ($page) {
                 $existingSections = $page->sections()->pluck('section_id')->toArray();
@@ -160,7 +168,7 @@ class PageController extends Controller
         $items = $request->input('items');
 
         foreach ($items as $index => $item) {
-            Page::where('id', $item['id'])->update([
+            Page::where('id', $item['id'])->toBase()->update([
                 'position' => $index,
             ]);
         }
@@ -178,6 +186,7 @@ class PageController extends Controller
     public function destroy(Page $page)
     {
         $page->delete();
+        $this->history()->forget(ContentHistory::PAGE, $page->id);
 
         return $this->sendResponse(
             null,
