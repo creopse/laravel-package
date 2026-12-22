@@ -2,15 +2,17 @@
 
 namespace Creopse\Creopse\Http\Controllers\Newsletter;
 
-use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\NewsletterPhone;
+use Creopse\Creopse\Traits\ManagesSubscribers;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class PhoneController extends Controller
 {
+    use ManagesSubscribers;
+
     /**
      * Display a listing of the resource.
      */
@@ -24,27 +26,31 @@ class PhoneController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'phone' => ['required', 'phone', 'unique:newsletter_phones'],
-        ]);
+        $manager = $this->managesContent($request);
+        $rules = ['required', 'phone', 'max:255'];
 
-        // If data not valid return error
-        if ($validator->fails()) {
-            return $this->sendResponse(
-                $validator->errors(),
-                ResponseStatusCode::UNPROCESSABLE_ENTITY,
-                'Validation failed',
-                ResponseErrorCode::FORM_INVALID_DATA
-            );
+        if ($invalid = $this->invalid($request, ['phone' => $manager ? [...$rules, 'unique:newsletter_phones'] : $rules])) {
+            return $invalid;
         }
 
-        $phone = NewsletterPhone::create($request->all());
+        $phone = NewsletterPhone::firstOrCreate(['phone' => $request->input('phone')]);
 
+        // The same answer whether they were already subscribed or not: a
+        // visitor could otherwise find out who is
         return $this->sendResponse(
-            $phone,
+            $manager ? $phone : ['phone' => $phone->phone],
             ResponseStatusCode::CREATED,
             'Newsletter phone created successfully'
         );
+    }
+
+    /**
+     * Add a list of phone numbers at once.
+     */
+    public function import(Request $request)
+    {
+        return $this->invalid($request, ['phones' => ['required', 'array', 'max:10000']])
+            ?? $this->importInto(NewsletterPhone::class, 'phone', 'phone', $request->input('phones'));
     }
 
     /**
@@ -60,7 +66,13 @@ class PhoneController extends Controller
      */
     public function update(Request $request, NewsletterPhone $phone)
     {
-        $phone->update($request->all());
+        $rules = ['required', 'phone', 'max:255', Rule::unique('newsletter_phones')->ignore($phone->id)];
+
+        if ($invalid = $this->invalid($request, ['phone' => $rules])) {
+            return $invalid;
+        }
+
+        $phone->update($request->only('phone'));
 
         return $this->sendResponse(
             $phone,

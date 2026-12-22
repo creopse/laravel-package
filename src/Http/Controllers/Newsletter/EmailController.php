@@ -2,15 +2,17 @@
 
 namespace Creopse\Creopse\Http\Controllers\Newsletter;
 
-use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\NewsletterEmail;
+use Creopse\Creopse\Traits\ManagesSubscribers;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class EmailController extends Controller
 {
+    use ManagesSubscribers;
+
     /**
      * Display a listing of the resource.
      */
@@ -24,27 +26,36 @@ class EmailController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'email' => ['required', 'email', 'unique:newsletter_emails'],
-        ]);
+        $manager = $this->managesContent($request);
+        $rules = ['required', 'email', 'max:255'];
 
-        // If data not valid return error
-        if ($validator->fails()) {
-            return $this->sendResponse(
-                $validator->errors(),
-                ResponseStatusCode::UNPROCESSABLE_ENTITY,
-                'Validation failed',
-                ResponseErrorCode::FORM_INVALID_DATA
-            );
+        if ($invalid = $this->invalid($request, ['email' => $manager ? [...$rules, 'unique:newsletter_emails'] : $rules])) {
+            return $invalid;
         }
 
-        $email = NewsletterEmail::create($request->all());
+        $email = NewsletterEmail::firstOrCreate(['email' => $request->input('email')]);
 
+        // Someone who had left, and comes back through the form
+        if ($email->unsubscribed_at) {
+            $email->update(['unsubscribed_at' => null]);
+        }
+
+        // The same answer whether they were already subscribed or not: a
+        // visitor could otherwise find out who is
         return $this->sendResponse(
-            $email,
+            $manager ? $email : ['email' => $email->email],
             ResponseStatusCode::CREATED,
             'Newsletter email created successfully'
         );
+    }
+
+    /**
+     * Add a list of addresses at once.
+     */
+    public function import(Request $request)
+    {
+        return $this->invalid($request, ['emails' => ['required', 'array', 'max:10000']])
+            ?? $this->importInto(NewsletterEmail::class, 'email', 'email', $request->input('emails'));
     }
 
     /**
@@ -60,7 +71,13 @@ class EmailController extends Controller
      */
     public function update(Request $request, NewsletterEmail $email)
     {
-        $email->update($request->all());
+        $rules = ['required', 'email', 'max:255', Rule::unique('newsletter_emails')->ignore($email->id)];
+
+        if ($invalid = $this->invalid($request, ['email' => $rules])) {
+            return $invalid;
+        }
+
+        $email->update($request->only('email'));
 
         return $this->sendResponse(
             $email,
