@@ -20,11 +20,12 @@ class Json implements CastsAttributes
     /**
      * Prepare the given value for storage by encoding it to JSON format with the JSON_FORCE_OBJECT option.
      * It can replace default 'array' cast in the case it is useful to force empty array conversion to object.
+     * MariaDB keeps the text as it is: the accents must stay readable for the searches.
      *
      * @param  array<string, mixed>  $attributes
      */
     public function set(Model $model, string $key, mixed $value, array $attributes): mixed
     {
-        return json_encode($value, JSON_FORCE_OBJECT);
+        return json_encode($value, JSON_FORCE_OBJECT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }

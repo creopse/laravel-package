@@ -50,11 +50,7 @@ class ContentModelItemController extends Controller
             }
 
             if ($query) {
-                $search = mb_strtolower($query);
-                $items = $items->where(function ($q) use ($search) {
-                    $q->whereRaw('LOWER(title) LIKE ?', ['%'.$search.'%'])
-                        ->orWhereRaw('LOWER(CAST(content_model_data AS CHAR)) LIKE ?', ['%'.$search.'%']);
-                });
+                $items = $items->search($query);
             }
 
             if (! is_null($isActive)) {
@@ -82,21 +78,15 @@ class ContentModelItemController extends Controller
 
                     if (
                         $key &&
-                        ! is_null($value) &&
-                        preg_match('/^[a-zA-Z0-9_]+$/', $key) &&
-                        in_array($operator, $allowedOperators)
+                        is_scalar($value) &&
+                        is_string($key) &&
+                        preg_match('/^[a-zA-Z0-9_]+$/D', $key) &&
+                        in_array($operator, $allowedOperators, true)
                     ) {
                         if ($operator === 'json_contains') {
-                            // JSON_CONTAINS checks if a value exists inside a JSON object or array.
-                            // '.*' extracts all values from the object to allow value-based search.
-                            // json_encode() ensures proper type casting (int vs string).
-                            $q->whereRaw(
-                                "JSON_CONTAINS(JSON_EXTRACT(content_model_data, '$.index.{$key}.*'), ?)",
-                                [json_encode(is_numeric($value) ? (int) $value : $value)]
-                            );
+                            $q->whereIndexedContains($key, $value);
                         } else {
-                            $value = $operator === 'like' ? "%{$value}%" : $value;
-                            $q->where("content_model_data->index->{$key}", $operator, $value);
+                            $q->whereIndexed($key, $operator, $value);
                         }
                     }
                 }
@@ -111,12 +101,9 @@ class ContentModelItemController extends Controller
             if ($sortBy) {
                 if (in_array($sortBy, $sortableColumns)) {
                     $items = $items->orderBy($sortBy, $sortDirection);
-                } elseif (preg_match('/^index\.([a-zA-Z0-9_]+)$/', $sortBy, $matches)) {
+                } elseif (preg_match('/^index\.([a-zA-Z0-9_]+)$/D', $sortBy, $matches)) {
                     // Sort on a JSON "index" field, e.g. sortBy=index.price
-                    $jsonKey = $matches[1];
-                    $items = $items->orderByRaw(
-                        "JSON_UNQUOTE(JSON_EXTRACT(content_model_data, '$.index.{$jsonKey}')) {$sortDirection}"
-                    );
+                    $items = $items->orderByIndexed($matches[1], $sortDirection);
                 }
                 // Unrecognized sortBy is silently ignored rather than throwing,
                 // to avoid breaking the listing UI on a bad/stale query param.
@@ -270,14 +257,7 @@ class ContentModelItemController extends Controller
             }
         }); */
 
-        $search = mb_strtolower($query);
-
-        $items = $items->where(function ($q) use ($search) {
-            $q->whereRaw('LOWER(title) LIKE ?', ['%'.$search.'%'])
-                ->orWhereRaw('LOWER(CAST(content_model_data AS CHAR)) LIKE ?', ['%'.$search.'%']);
-        });
-
-        $items = $items->get();
+        $items = $items->search($query)->get();
 
         return $this->sendResponse(ContentModelItemResource::collection($items));
     }

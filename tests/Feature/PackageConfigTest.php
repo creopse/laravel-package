@@ -49,13 +49,19 @@ it('applies the package values when the configuration is not cached', function (
 
 it('keeps the cached values when the configuration is cached', function () {
     app()->instance('config_loaded_from_cache', true);
+    // Laravel 11 looks for the cache file instead
+    $_ENV['APP_CONFIG_CACHE'] = __FILE__;
 
     config([
         'frontend.progress_color' => '#123456',
         'cors.allowed_origins' => ['https://example.com'],
     ]);
 
-    applyPackageConfig();
+    try {
+        applyPackageConfig();
+    } finally {
+        unset($_ENV['APP_CONFIG_CACHE']);
+    }
 
     expect(config('frontend.progress_color'))->toBe('#123456')
         ->and(config('cors.allowed_origins'))->toBe(['https://example.com']);
