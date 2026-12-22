@@ -92,6 +92,10 @@ jobs:
         run: |
           composer require --dev --no-update --no-interaction "laravel/framework:^${{ matrix.laravel }}.0" "orchestra/testbench:^${{ matrix.testbench }}.0"
           composer update --prefer-dist --no-interaction --no-progress
+        env:
+          # Laravel 11 no longer gets security fixes: Composer refuses to
+          # install it. This throwaway install only runs the tests.
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.laravel == '11' && '1' || '0' }}
 
       - name: Wait for the database
         run: timeout 60 sh -c 'until mysqladmin ping -h127.0.0.1 -uroot --silent; do sleep 1; done'
