@@ -71,6 +71,11 @@ These tags are now in a view of the package. In an existing site, replace the `<
 - The dashboard lists the pending articles, the contents with unpublished changes and the comments of the last 7 days, with a link to each. The article that has waited the longest comes first. Everyone sees what they can manage.
 - `GET /api/pending-content` gives the same to those who can see the dashboard.
 
+### Admin panel
+
+- Every screen can be used with the keyboard: menu, tabs, tables, dialogs. Buttons and fields have a name for screen readers.
+- Forms with translated fields have one choice of language instead of one for each field.
+
 ### Images
 
 - Each JPEG, PNG or WebP image gets lighter WebP copies, one per size. The images themselves are not changed. The `Image` component of the sites shows these copies, and the image itself when one is missing.
@@ -94,6 +99,7 @@ These tags are now in a view of the package. In an existing site, replace the `<
 
 ### Fixed
 
+- **Sorting the tables of the admin panel.** The headings of the columns now sort. Users and comments are sorted over all their pages: `GET /api/users` accepts `sortBy=name` or `accountStatus`, `GET /api/news-comments` accepts `sortBy=content` or `isActive`, both with `sortDirection=asc` or `desc`.
 - Items of content models, on MySQL and MariaDB:
   - `sortBy=index.<key>` and the `>`, `>=`, `<` and `<=` filters treated numbers as texts, and texts were sorted with capitals first.
   - The `like` filter depended on the case.

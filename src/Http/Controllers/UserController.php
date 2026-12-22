@@ -62,7 +62,13 @@ class UserController extends Controller
 
             $users->with('profile', 'roles', 'permissions');
 
-            $users = $users->paginate($pageSize);
+            $this->applySort($users, $request, [
+                'name' => ['firstname', 'lastname'],
+                'accountStatus' => ['account_status'],
+            ]);
+
+            // The same order on every page, even between equal names
+            $users = $users->orderBy('id')->paginate($pageSize);
 
             return $this->sendResponse([
                 'users' => UserResource::collection($users),
