@@ -27,6 +27,11 @@ One migration adds an index to the visits table, another the tables of the sign-
 - `POST /api/auth/login`, and the sign-ins with Google, Apple and a phone, then answer 403 with `auth/code_required` and a token to send with the code to `/api/auth/login/code`. A site or an application where these accounts sign in has to handle it before the setting is turned on.
 - A log shows the sign-ins of these accounts, the refused ones, the codes, and the changes of password and e-mail address. It is kept for a year. Expired codes and devices and old log entries are deleted by the Laravel scheduler.
 
+### Search in the admin panel
+
+- Ctrl+K (Cmd+K on a Mac), or the button at the top, opens a search for the whole panel: screens, pages, articles, items, models, menus, files and users. Each user finds only what they can open.
+- `GET /api/search?query=…` gives the contents found by name, five of each at most. Capitals and accents do not matter, and every language is searched. The body of the articles and the long texts are not.
+
 ### Content history
 
 - Each change of an article, of a content model item, of a page section and of the sections of a page keeps a version, with its author and date. The admin panel lists them, shows what changed and puts one back.
