@@ -12,11 +12,15 @@ use Creopse\Creopse\Http\Requests\Content\ContentModelItemRequest;
 use Creopse\Creopse\Http\Resources\Content\ContentModelItemResource;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
+use Creopse\Creopse\Services\ContentHistory;
+use Creopse\Creopse\Traits\ProtectsContent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ContentModelItemController extends Controller
 {
+    use ProtectsContent;
+
     /**
      * Display a paginated listing of the resource with search query.
      */
@@ -159,6 +163,8 @@ class ContentModelItemController extends Controller
             'created_by' => $request->input('created_by'),
         ]);
 
+        $this->history()->start(ContentHistory::ITEM, $contentModelItem);
+
         return $this->sendResponse(
             new ContentModelItemResource($contentModelItem),
             ResponseStatusCode::CREATED,
@@ -185,6 +191,8 @@ class ContentModelItemController extends Controller
                 // is the caller (null for a guest), never the request input.
                 'created_by' => $request->user('sanctum')?->getAuthIdentifier(),
             ]);
+
+            $this->history()->start(ContentHistory::ITEM, $contentModelItem);
 
             event(new UserEntryEvent($contentModel->id));
 
@@ -294,11 +302,17 @@ class ContentModelItemController extends Controller
      */
     public function update(Request $request, ContentModelItem $contentModelItem)
     {
-        $contentModelItem->update($request->except(['related_items']));
-
-        if ($request->has('related_items')) {
-            $this->attachRelationships($contentModelItem, $request->input('related_items'));
+        if ($refusal = $this->refuseIfChanged($request, ContentHistory::ITEM, $contentModelItem->id)) {
+            return $refusal;
         }
+
+        $this->history()->track(ContentHistory::ITEM, $contentModelItem->id, function () use ($request, $contentModelItem) {
+            $contentModelItem->update($request->except(['related_items', 'base_updated_at']));
+
+            if ($request->has('related_items')) {
+                $this->attachRelationships($contentModelItem, $request->input('related_items'));
+            }
+        });
 
         return $this->sendResponse(
             new ContentModelItemResource($contentModelItem),
@@ -336,11 +350,13 @@ class ContentModelItemController extends Controller
             // created_by_type/created_by, or reassign content_model_id to
             // move the item into a different (possibly internal) content
             // model after this very check had already passed.
-            $contentModelItem->update($request->only(['title', 'content_model_data']));
+            $this->history()->track(ContentHistory::ITEM, $contentModelItem->id, function () use ($request, $contentModelItem) {
+                $contentModelItem->update($request->only(['title', 'content_model_data']));
 
-            if ($request->has('related_items')) {
-                $this->attachRelationships($contentModelItem, $request->input('related_items'));
-            }
+                if ($request->has('related_items')) {
+                    $this->attachRelationships($contentModelItem, $request->input('related_items'));
+                }
+            });
 
             return $this->sendResponse(
                 new ContentModelItemResource($contentModelItem),
@@ -358,7 +374,7 @@ class ContentModelItemController extends Controller
 
     public function updateRelatedItems(Request $request, ContentModelItem $contentModelItem)
     {
-        $this->attachRelationships($contentModelItem, $request->input('related_items'));
+        $this->history()->track(ContentHistory::ITEM, $contentModelItem->id, fn () => $this->attachRelationships($contentModelItem, $request->input('related_items')));
 
         return $this->sendResponse(
             new ContentModelItemResource($contentModelItem),
@@ -375,7 +391,8 @@ class ContentModelItemController extends Controller
         $items = $request->input('items');
 
         foreach ($items as $index => $item) {
-            ContentModelItem::where('id', $item['id'])->update([
+            // Moving an item is not changing it: `updated_at` must stay
+            ContentModelItem::where('id', $item['id'])->toBase()->update([
                 'position' => $index,
             ]);
         }
@@ -393,6 +410,7 @@ class ContentModelItemController extends Controller
     public function destroy(ContentModelItem $contentModelItem)
     {
         $contentModelItem->delete();
+        $this->history()->forget(ContentHistory::ITEM, $contentModelItem->id);
 
         return $this->sendResponse(
             null,
@@ -412,6 +430,7 @@ class ContentModelItemController extends Controller
             $this->rejectUnlessSubmitter($request, $contentModelItem);
 
             $contentModelItem->delete();
+            $this->history()->forget(ContentHistory::ITEM, $contentModelItem->id);
 
             return $this->sendResponse(
                 null,

@@ -3,6 +3,7 @@
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Http\Controllers\Content\ContentModelController;
 use Creopse\Creopse\Http\Controllers\Content\ContentModelItemController;
+use Creopse\Creopse\Http\Controllers\Content\ContentVersionController;
 use Creopse\Creopse\Http\Controllers\Content\MenuController;
 use Creopse\Creopse\Http\Controllers\Content\MenuItemController;
 use Creopse\Creopse\Http\Controllers\Content\MenuItemGroupController;
@@ -12,6 +13,7 @@ use Creopse\Creopse\Http\Controllers\Content\MenuSettingController;
 use Creopse\Creopse\Http\Controllers\Content\PageController;
 use Creopse\Creopse\Http\Controllers\Content\PermalinkController;
 use Creopse\Creopse\Http\Controllers\Content\SectionController;
+use Creopse\Creopse\Services\ContentHistory;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -68,6 +70,17 @@ Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_CONTENT-
 
     Route::put('permalinks', [PermalinkController::class, 'updateAll'])->name('permalinks.update.all');
 });
+
+// The controller asks for the permission that goes with the type of content
+Route::middleware('auth:sanctum')
+    ->prefix('content-versions/{type}/{key}')
+    ->whereIn('type', ContentHistory::TYPES)
+    ->controller(ContentVersionController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('content-versions.index');
+        Route::get('{version}', 'show')->whereNumber('version')->name('content-versions.show');
+        Route::post('{version}/restore', 'restore')->whereNumber('version')->name('content-versions.restore');
+    });
 
 Route::apiResource('pages', PageController::class)->only(['index', 'show']);
 

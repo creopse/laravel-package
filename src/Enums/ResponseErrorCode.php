@@ -6,6 +6,9 @@ enum ResponseErrorCode: string
 {
     case FORM_INVALID_DATA = 'form/invalid_data';
 
+    // Content
+    case CONTENT_CHANGED = 'content/changed';
+
     // Newsletter
     case NEWSLETTER_ALREADY_SENDING = 'newsletter/already_sending';
     case NEWSLETTER_NO_RECIPIENT = 'newsletter/no_recipient';

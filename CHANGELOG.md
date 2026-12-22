@@ -9,7 +9,7 @@ composer require "creopse/creopse:^0.3" -W
 php artisan creopse:update
 ```
 
-One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends.
+One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends, a fourth that of the content versions.
 
 ### Check after upgrading
 
@@ -26,6 +26,16 @@ One migration adds an index to the visits table, another the tables of the sign-
 - The code is valid for 15 minutes, once, with 5 attempts. A browser can be remembered for 30 days. The account page lists these browsers, and a new password forgets them all.
 - `POST /api/auth/login`, and the sign-ins with Google, Apple and a phone, then answer 403 with `auth/code_required` and a token to send with the code to `/api/auth/login/code`. A site or an application where these accounts sign in has to handle it before the setting is turned on.
 - A log shows the sign-ins of these accounts, the refused ones, the codes, and the changes of password and e-mail address. It is kept for a year. Expired codes and devices and old log entries are deleted by the Laravel scheduler.
+
+### Content history
+
+- Each change of an article, of a content model item, of a page section and of the sections of a page keeps a version, with its author and date. The admin panel lists them, shows what changed and puts one back.
+- Putting a version back creates a new one: it can be undone. The address, the status and the author of the content do not change. A section removed from a page comes back with its content.
+- What a content was before its first change is kept too, as is what a command or a plugin changed since the last version.
+- The last 30 versions of each content are kept. `CREOPSE_CONTENT_VERSIONS` changes this number, and 0 turns the history off.
+- Two people editing the same content no longer erase each other's work unseen: the second one is told who saved it and when, and chooses.
+- An application can use the same protection: send the `updated_at` it started from as `base_updated_at`. The API answers 409 with `content/changed` when the content has changed since. Without it, nothing changes.
+- Moving pages or items no longer changes their `updated_at`.
 
 ### Newsletter
 

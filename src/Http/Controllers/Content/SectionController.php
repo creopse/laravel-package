@@ -10,11 +10,14 @@ use Creopse\Creopse\Http\Resources\Content\SectionResource;
 use Creopse\Creopse\Models\Page;
 use Creopse\Creopse\Models\PageSection;
 use Creopse\Creopse\Models\Section;
+use Creopse\Creopse\Services\ContentHistory;
+use Creopse\Creopse\Traits\ProtectsContent;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class SectionController extends Controller
 {
+    use ProtectsContent;
+
     /**
      * Display a listing of the resource.
      */
@@ -117,8 +120,14 @@ class SectionController extends Controller
      */
     public function update(Request $request, Section $section)
     {
-        DB::transaction(function () use ($request, $section) {
-            $section->update($request->except(['data_source_page_id', 'data_source_link_id', 'data', 'settings', 'link_title', 'link_id', 'page_id']));
+        $contentKey = ContentHistory::sectionKey($request->input('data_source_page_id'), $section->id, $request->input('data_source_link_id'));
+
+        if ($refusal = $this->refuseIfChanged($request, ContentHistory::SECTION, $contentKey)) {
+            return $refusal;
+        }
+
+        $this->history()->track(ContentHistory::SECTION, $contentKey, function () use ($request, $section) {
+            $section->update($request->except(['data_source_page_id', 'data_source_link_id', 'data', 'settings', 'link_title', 'link_id', 'page_id', 'base_updated_at']));
 
             $sectionData = $request->input('data');
             $sectionLinkId = $request->input('data_source_link_id');
@@ -162,8 +171,11 @@ class SectionController extends Controller
             }
         });
 
+        // The next change of the same editor starts from this one
+        $contentUpdatedAt = $this->history()->find(ContentHistory::SECTION, $contentKey)?->getAttribute('updated_at');
+
         return $this->sendResponse(
-            new SectionResource($section),
+            [...(new SectionResource($section))->resolve($request), 'contentUpdatedAt' => $contentUpdatedAt],
             ResponseStatusCode::OK,
             'Section updated successfully'
         );
@@ -276,12 +288,14 @@ class SectionController extends Controller
             );
         }
 
-        PageSection::where('section_id', $section->id)
-            ->where('page_id', $toPageId)
-            ->where('link_id', $toLinkId)
-            ->update([
-                'data' => $fromPageSection->data,
-            ]);
+        $this->history()->track(ContentHistory::SECTION, ContentHistory::sectionKey($toPageId, $section->id, $toLinkId), function () use ($section, $fromPageSection, $toPageId, $toLinkId) {
+            PageSection::where('section_id', $section->id)
+                ->where('page_id', $toPageId)
+                ->where('link_id', $toLinkId)
+                ->update([
+                    'data' => $fromPageSection->data,
+                ]);
+        });
 
         return $this->sendResponse(
             null,

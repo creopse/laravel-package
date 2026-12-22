@@ -12,6 +12,8 @@ use Creopse\Creopse\Http\Resources\News\ArticleResource;
 use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\NewsArticle;
 use Creopse\Creopse\Models\NewsTag;
+use Creopse\Creopse\Services\ContentHistory;
+use Creopse\Creopse\Traits\ProtectsContent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -22,6 +24,8 @@ use Inertia\Response;
 
 class ArticleController extends Controller
 {
+    use ProtectsContent;
+
     /**
      * Display a listing of the resource.
      */
@@ -231,6 +235,8 @@ class ArticleController extends Controller
             $newsArticle->categories()->sync($request->input('categories'));
         }
 
+        $this->history()->start(ContentHistory::ARTICLE, $newsArticle);
+
         return $this->sendResponse(
             new ArticleResource($newsArticle->load(['categories', 'tags'])),
             ResponseStatusCode::CREATED,
@@ -404,36 +410,42 @@ class ArticleController extends Controller
      */
     public function update(Request $request, NewsArticle $newsArticle)
     {
-        $newsArticle->update($request->except(['tags', 'categories', 'slug']));
+        if ($refusal = $this->refuseIfChanged($request, ContentHistory::ARTICLE, $newsArticle->id)) {
+            return $refusal;
+        }
 
-        if ($request->has('tags')) {
-            $tags = $request->input('tags');
-            $tagIds = [];
+        $this->history()->track(ContentHistory::ARTICLE, $newsArticle->id, function () use ($request, $newsArticle) {
+            $newsArticle->update($request->except(['tags', 'categories', 'slug', 'base_updated_at']));
 
-            foreach ($tags as $tag) {
-                if (is_numeric($tag)) {
-                    $tagIds[] = $tag;
-                } else {
-                    $newTag = NewsTag::firstOrCreate([
-                        'name' => '{ "en": "'.$tag.'", "fr": "'.$tag.'" }',
-                    ]);
-                    $tagIds[] = $newTag->id;
+            if ($request->has('tags')) {
+                $tags = $request->input('tags');
+                $tagIds = [];
+
+                foreach ($tags as $tag) {
+                    if (is_numeric($tag)) {
+                        $tagIds[] = $tag;
+                    } else {
+                        $newTag = NewsTag::firstOrCreate([
+                            'name' => '{ "en": "'.$tag.'", "fr": "'.$tag.'" }',
+                        ]);
+                        $tagIds[] = $newTag->id;
+                    }
+                }
+
+                $newsArticle->tags()->sync($tagIds);
+            }
+
+            if ($request->has('categories')) {
+                $newsArticle->categories()->sync($request->input('categories'));
+            }
+
+            if ($request->has('slug')) {
+                if ($newsArticle->slug !== $request->input('slug')) {
+                    $newsArticle->slug = $request->input('slug');
+                    $newsArticle->save();
                 }
             }
-
-            $newsArticle->tags()->sync($tagIds);
-        }
-
-        if ($request->has('categories')) {
-            $newsArticle->categories()->sync($request->input('categories'));
-        }
-
-        if ($request->has('slug')) {
-            if ($newsArticle->slug !== $request->input('slug')) {
-                $newsArticle->slug = $request->input('slug');
-                $newsArticle->save();
-            }
-        }
+        });
 
         return $this->sendResponse(
             new ArticleResource($newsArticle->load(['categories', 'tags'])),
@@ -462,6 +474,7 @@ class ArticleController extends Controller
     public function forceDestroy(NewsArticle $newsArticle)
     {
         $newsArticle->forceDelete();
+        $this->history()->forget(ContentHistory::ARTICLE, $newsArticle->id);
 
         return $this->sendResponse(
             null,
