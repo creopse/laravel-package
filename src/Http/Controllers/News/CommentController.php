@@ -37,7 +37,12 @@ class CommentController extends Controller
                 });
             }
 
-            $newsComments = $newsComments->with(['article' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->latest()->paginate($pageSize);
+            $this->applySort($newsComments, $request, [
+                'content' => ['content'],
+                'isActive' => ['is_active'],
+            ]);
+
+            $newsComments = $newsComments->with(['article' => fn ($query) => $query->visibleTo($request->user('sanctum'))])->latest()->latest('id')->paginate($pageSize);
 
             return $this->sendResponse([
                 'comments' => CommentResource::collection($newsComments),

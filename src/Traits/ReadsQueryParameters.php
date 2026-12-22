@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Traits;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -27,5 +28,27 @@ trait ReadsQueryParameters
         $pageSize = $this->queryParameter($request, 'pageSize');
 
         return is_numeric($pageSize) && (int) $pageSize > 0 ? (int) $pageSize : null;
+    }
+
+    /**
+     * Apply the requested order. A name that is not in the list is ignored,
+     * so that no other column can be read or guessed through the order.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  array<string, list<string>>  $sortable  Columns of each accepted name
+     * @return Builder<TModel>
+     */
+    protected function applySort(Builder $query, Request $request, array $sortable): Builder
+    {
+        $sortBy = $this->queryParameter($request, 'sortBy');
+        $direction = $this->queryParameter($request, 'sortDirection') === 'desc' ? 'desc' : 'asc';
+
+        foreach (is_string($sortBy) ? $sortable[$sortBy] ?? [] : [] as $column) {
+            $query->orderBy($column, $direction);
+        }
+
+        return $query;
     }
 }
