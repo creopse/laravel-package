@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Http\Controllers;
 
+use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Models\NewsArticle;
 use Creopse\Creopse\Models\NewsCategory;
@@ -9,6 +10,8 @@ use Creopse\Creopse\Models\NewsComment;
 use Creopse\Creopse\Models\NewsTag;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\UserSession;
+use Creopse\Creopse\Services\PendingContent;
+use Illuminate\Http\Request;
 
 class StatsController extends Controller
 {
@@ -106,6 +109,15 @@ class StatsController extends Controller
     public function countTrashedMediaFiles()
     {
         return $this->sendResponse(MediaFile::onlyTrashed()->count());
+    }
+
+    /**
+     * What waits for the caller: articles to review, unpublished changes and
+     * last comments.
+     */
+    public function getPendingContent(Request $request, PendingContent $pendingContent)
+    {
+        return $this->sendResponse($pendingContent->for($request->user() ?? abort(ResponseStatusCode::UNAUTHORIZED->value)));
     }
 
     /**
