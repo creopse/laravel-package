@@ -57,6 +57,11 @@ class Aggregator
      */
     public function fetchIpLocation()
     {
+        // Local and private addresses are nowhere on a map: ask no one.
+        if (! filter_var($this->ipAddress, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return 'Unable to find IP Geolocation';
+        }
+
         $result = match ($this->source) {
             self::GEO_PLUGIN_SRC => $this->fetchFromGeoPlugin(),
             self::IP_API_COM_SRC => $this->fetchFromIpApiCom(),
