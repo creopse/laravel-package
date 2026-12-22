@@ -19,6 +19,7 @@ enum PermissionList: string
     case VIEW_ABOUT = 'view-about';
     case MANAGE_PLUGINS = 'manage-plugins';
     case MANAGE_APP_SETTINGS = 'manage-app-settings';
+    case MANAGE_BACKUPS = 'manage-backups';
 
     // Users Module
     case VIEW_USERS = 'view-users';
@@ -65,6 +66,7 @@ enum PermissionList: string
             self::VIEW_ABOUT => '{"fr": "Voir la page À propos", "en": "View about page"}',
             self::MANAGE_PLUGINS => '{"fr": "Gérer les extensions", "en": "Manage plugins"}',
             self::MANAGE_APP_SETTINGS => '{"fr": "Gérer les paramètres de l\'application", "en": "Manage app settings"}',
+            self::MANAGE_BACKUPS => '{"fr": "Gérer les sauvegardes", "en": "Manage backups"}',
 
             self::VIEW_USERS => '{"fr": "Voir les utilisateurs", "en": "View users"}',
             self::CREATE_USER => '{"fr": "Créer un utilisateur", "en": "Create user"}',
@@ -108,6 +110,7 @@ enum PermissionList: string
             self::VIEW_ABOUT => '{"fr": "Accéder à la page À propos", "en": "Access about page"}',
             self::MANAGE_PLUGINS => '{"fr": "Modifier les extensions", "en": "Modify plugins"}',
             self::MANAGE_APP_SETTINGS => '{"fr": "Modifier les paramètres globaux de l\'application", "en": "Modify global application settings"}',
+            self::MANAGE_BACKUPS => '{"fr": "Créer, télécharger et supprimer les sauvegardes, qui contiennent toutes les données du site", "en": "Create, download and delete the backups, which hold all the data of the site"}',
 
             self::VIEW_USERS => '{"fr": "Consulter la liste des utilisateurs", "en": "View users list"}',
             self::CREATE_USER => '{"fr": "Ajouter de nouveaux utilisateurs", "en": "Add new users"}',
@@ -150,6 +153,7 @@ enum PermissionList: string
 
             self::VIEW_ABOUT,
             self::MANAGE_PLUGINS,
+            self::MANAGE_BACKUPS,
             self::MANAGE_APP_SETTINGS => 'settings',
 
             self::VIEW_USERS,

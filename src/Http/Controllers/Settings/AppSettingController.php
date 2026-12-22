@@ -6,6 +6,7 @@ use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\AppSetting;
+use Creopse\Creopse\Services\Backups\Backups;
 use Creopse\Creopse\Services\LoginCodes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -61,6 +62,11 @@ class AppSettingController extends Controller
         foreach ($request->all() as $key => $value) {
             // Changed by TwoFactorController only, which asks for a proof
             if (Str::camel($key) === LoginCodes::SETTING) {
+                continue;
+            }
+
+            // Need the permission of the backups
+            if (in_array(Str::camel($key), Backups::SETTINGS, true)) {
                 continue;
             }
 

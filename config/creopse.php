@@ -140,6 +140,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Backups
+    |--------------------------------------------------------------------------
+    |
+    | The disk of config/filesystems.php that keeps the backups. It must not
+    | be the public one: a backup holds the whole database. With a disk on
+    | another server (`s3`...), the backups survive the loss of this one.
+    |
+    | Default: 'local' (the `storage/app` folder of the site)
+    |
+    */
+    'backups' => [
+        'disk' => env('CREOPSE_BACKUPS_DISK', 'local'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | WebP Copies of the Images
     |--------------------------------------------------------------------------
     |

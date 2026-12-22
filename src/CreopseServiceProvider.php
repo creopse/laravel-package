@@ -6,6 +6,7 @@ use App\Http\Middleware\EncryptCookies;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\VerifyCsrfToken;
 use Creopse\Creopse\Console\Commands\AdminTwoFactor;
+use Creopse\Creopse\Console\Commands\Backup;
 use Creopse\Creopse\Console\Commands\Content\ContentModel\MakeContentModel;
 use Creopse\Creopse\Console\Commands\Content\ContentModel\MakeContentModelItem;
 use Creopse\Creopse\Console\Commands\Content\ContentModel\RemoveContentModel;
@@ -63,6 +64,7 @@ use Creopse\Creopse\Console\Commands\Plugins\PluginMakeMigration;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeModel;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeRequest;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeSeeder;
+use Creopse\Creopse\Console\Commands\Restore;
 use Creopse\Creopse\Console\Commands\ScheduledCommand;
 use Creopse\Creopse\Console\Commands\SendNewsletter;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
@@ -207,6 +209,9 @@ class CreopseServiceProvider extends ServiceProvider
 
             // Expired codes and devices, and what is older than a year in the log
             $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class]])->daily();
+
+            // Last, as it can take long: the others do not wait for it
+            $schedule->command('creopse:backup --scheduled')->everyFifteenMinutes();
         });
 
         // Hook into the application's exception handler
@@ -374,6 +379,8 @@ class CreopseServiceProvider extends ServiceProvider
                 Update::class,
                 AdminTwoFactor::class,
                 SendNewsletter::class,
+                Backup::class,
+                Restore::class,
                 ScheduledCommand::class,
                 GenerateThumbnails::class,
                 SyncPermissions::class,

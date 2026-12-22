@@ -9,7 +9,7 @@ composer require "creopse/creopse:^0.3" -W
 php artisan creopse:update
 ```
 
-One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends, a fourth that of the content versions, a fifth that of the drafts.
+One migration adds an index to the visits table, another the tables of the sign-in codes and log, a third those of the newsletter sends, a fourth that of the content versions, a fifth that of the drafts, a sixth the permission of the backups.
 
 ### Check after upgrading
 
@@ -45,6 +45,15 @@ One migration adds an index to the visits table, another the tables of the sign-
 - A draft is not part of the history: deleting it or replacing it loses it.
 - Adding a section to a page or removing one still applies at once, as do the menus and the settings.
 
+### Backups
+
+- A new screen of the admin panel makes, downloads and deletes backups of the database and the media, and can make them every night, week or month. The automatic ones need the scheduler (`schedule:run`).
+- `php artisan creopse:backup` makes one from the server, and `php artisan creopse:restore` puts one back. It first backs up the current database, and updates a database that comes from an older version.
+- They are made in PHP: `mysqldump` is not needed, the `zip` extension of PHP is.
+- A backup holds all the data of the site. The files are kept out of the public folder, and only the super admin has the new `manage-backups` permission. A download link works for 2 minutes.
+- They stay on the server by default. `CREOPSE_BACKUPS_DISK` sends them to another disk of `config/filesystems.php`, such as `s3`.
+- A backup does not hold the code of the site, its `.env` file, or media kept on another server.
+
 ### Newsletter
 
 - Campaigns arrive with their layout. They used to show their HTML tags.
@@ -75,6 +84,7 @@ These tags are now in a view of the package. In an existing site, replace the `<
 
 - Every screen can be used with the keyboard: menu, tabs, tables, dialogs. Buttons and fields have a name for screen readers.
 - Forms with translated fields have one choice of language instead of one for each field.
+- Each section of the content and of the news, each content model and each menu has its own address: it can be reloaded, shared, and left with the back button.
 
 ### Images
 

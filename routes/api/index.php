@@ -19,6 +19,7 @@ require __DIR__.'/stats.php';
 require __DIR__.'/users.php';
 require __DIR__.'/email.php';
 require __DIR__.'/access.php';
+require __DIR__.'/backups.php';
 require __DIR__.'/server.php';
 require __DIR__.'/install.php';
 require __DIR__.'/plugins.php';
