@@ -9,6 +9,7 @@ use Creopse\Creopse\Http\Resources\Content\PageBasicResource;
 use Creopse\Creopse\Http\Resources\Content\PageResource;
 use Creopse\Creopse\Models\Page;
 use Creopse\Creopse\Models\PageSection;
+use Creopse\Creopse\Services\ContentDrafts;
 use Creopse\Creopse\Services\ContentHistory;
 use Creopse\Creopse\Traits\ProtectsContent;
 use Illuminate\Http\Request;
@@ -109,7 +110,7 @@ class PageController extends Controller
         }
 
         $this->history()->track(ContentHistory::PAGE, $page->id, function () use ($request, $page) {
-            $page->update($request->except(['sections', 'sections_ids', 'removed_sections_ids', 'base_updated_at']));
+            $page->update($request->except(['sections', 'sections_ids', 'removed_sections_ids', 'base_updated_at', 'draft_revision']));
 
             $attachSections = function ($sectionIds) use ($page) {
                 $existingSections = $page->sections()->pluck('section_id')->toArray();
@@ -151,6 +152,9 @@ class PageController extends Controller
                         ->delete();
                 }
             }
+
+            $this->forgetPublishedDraft($request, ContentHistory::PAGE, $page->id);
+            app(ContentDrafts::class)->forgetRemovedSections($page->id);
         });
 
         return $this->sendResponse(

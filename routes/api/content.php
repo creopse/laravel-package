@@ -1,6 +1,7 @@
 <?php
 
 use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Http\Controllers\Content\ContentDraftController;
 use Creopse\Creopse\Http\Controllers\Content\ContentModelController;
 use Creopse\Creopse\Http\Controllers\Content\ContentModelItemController;
 use Creopse\Creopse\Http\Controllers\Content\ContentVersionController;
@@ -80,6 +81,16 @@ Route::middleware('auth:sanctum')
         Route::get('/', 'index')->name('content-versions.index');
         Route::get('{version}', 'show')->whereNumber('version')->name('content-versions.show');
         Route::post('{version}/restore', 'restore')->whereNumber('version')->name('content-versions.restore');
+    });
+
+Route::middleware('auth:sanctum')
+    ->prefix('content-drafts')
+    ->controller(ContentDraftController::class)
+    ->group(function () {
+        Route::put('/', 'save')->name('content-drafts.save');
+        Route::get('{type}', 'index')->whereIn('type', ContentHistory::TYPES)->name('content-drafts.index');
+        Route::get('{type}/{key}', 'show')->whereIn('type', ContentHistory::TYPES)->name('content-drafts.show');
+        Route::delete('{type}/{key}', 'destroy')->whereIn('type', ContentHistory::TYPES)->name('content-drafts.destroy');
     });
 
 Route::apiResource('pages', PageController::class)->only(['index', 'show']);

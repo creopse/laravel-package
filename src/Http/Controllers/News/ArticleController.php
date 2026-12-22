@@ -415,7 +415,7 @@ class ArticleController extends Controller
         }
 
         $this->history()->track(ContentHistory::ARTICLE, $newsArticle->id, function () use ($request, $newsArticle) {
-            $newsArticle->update($request->except(['tags', 'categories', 'slug', 'base_updated_at']));
+            $newsArticle->update($request->except(['tags', 'categories', 'slug', 'base_updated_at', 'draft_revision']));
 
             if ($request->has('tags')) {
                 $tags = $request->input('tags');
@@ -445,6 +445,8 @@ class ArticleController extends Controller
                     $newsArticle->save();
                 }
             }
+
+            $this->forgetPublishedDraft($request, ContentHistory::ARTICLE, $newsArticle->id);
         });
 
         return $this->sendResponse(

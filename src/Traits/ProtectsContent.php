@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Traits;
 
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Services\ContentDrafts;
 use Creopse\Creopse\Services\ContentHistory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,17 @@ trait ProtectsContent
     private function history(): ContentHistory
     {
         return app(ContentHistory::class);
+    }
+
+    /**
+     * Forget the draft that has just been published. The caller sends its
+     * revision as `draft_revision`; without it, the draft stays.
+     */
+    private function forgetPublishedDraft(Request $request, string $type, int|string $key): void
+    {
+        if ($request->filled('draft_revision')) {
+            app(ContentDrafts::class)->published($type, $key, $request->integer('draft_revision'));
+        }
     }
 
     /**
