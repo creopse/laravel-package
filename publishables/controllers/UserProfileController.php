@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Enums\ProfileType;
 use App\Models\SubscriberProfile;
 use App\Models\User;
+use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Events\Auth\ProfileCreatedEvent;
 use Creopse\Creopse\Events\Auth\ProfileUpdatedEvent;
 use Creopse\Creopse\Http\Controllers\Controller as CreopseController;
 use Creopse\Creopse\Http\Resources\UserResource;
+use Creopse\Creopse\Traits\AuthorizesOwnUserData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -18,6 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 class UserProfileController extends CreopseController
 {
+    use AuthorizesOwnUserData;
+
     /**
      * Handle an incoming profile creation request.
      *
@@ -40,6 +44,12 @@ class UserProfileController extends CreopseController
                 'Validation failed',
                 ResponseErrorCode::FORM_INVALID_DATA
             );
+        }
+
+        // Users create their own profile. Creating one for someone else takes
+        // the permission to create users.
+        if ($unauthorized = $this->rejectUnlessOwnedOrPermitted((int) $request->input('id'), PermissionList::CREATE_USER)) {
+            return $unauthorized;
         }
 
         $user = User::find($request->input('id'));
@@ -143,10 +153,6 @@ class UserProfileController extends CreopseController
             case ProfileType::SUBSCRIBER->value:
 
                 $profile = SubscriberProfile::find($id);
-
-                if ($profile) {
-                    $profile->update($request->input('profile_data'));
-                }
                 break;
 
             default:
@@ -159,7 +165,18 @@ class UserProfileController extends CreopseController
                 );
         }
 
+        // The id is the one of the profile: look for the user it belongs to.
+        $ownerId = User::where('profile_type', $request->input('type'))
+            ->where('profile_id', $id)
+            ->value('id');
+
+        if ($unauthorized = $this->rejectUnlessOwnedOrPermitted($ownerId, PermissionList::EDIT_USER)) {
+            return $unauthorized;
+        }
+
         if ($profile) {
+            $profile->update($request->input('profile_data'));
+
             event(new ProfileUpdatedEvent($profile, $request->input('type')));
 
             return $this->sendResponse(
