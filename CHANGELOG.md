@@ -68,7 +68,7 @@ These tags are now in a view of the package. In an existing site, replace the `<
 
 ### Dashboard
 
-- The dashboard lists the pending articles, the contents with unpublished changes and the comments of the last 7 days, with a link to each. Everyone sees what they can manage, and nothing shows when nothing waits.
+- The dashboard lists the pending articles, the contents with unpublished changes and the comments of the last 7 days, with a link to each. The article that has waited the longest comes first. Everyone sees what they can manage.
 - `GET /api/pending-content` gives the same to those who can see the dashboard.
 
 ### Images

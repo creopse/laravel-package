@@ -85,6 +85,21 @@ it('counts them all but lists five', function () {
     expect(pendingContentFor(PermissionList::MANAGE_NEWS)['articles'])->total->toBe(7)->items->toHaveCount(5);
 });
 
+it('starts with the article that waits the most, with its image', function () {
+    foreach (['Recent' => 1, 'Old' => 9] as $title => $days) {
+        NewsArticle::create([
+            'title' => "{\"en\":\"{$title}\"}", 'content' => '{"en":"Text"}', 'status' => 2,
+            'featured_image' => $title === 'Old' ? 'uploads/a.jpg' : null,
+        ])->forceFill(['updated_at' => now()->subDays($days)])->saveQuietly();
+    }
+
+    $items = pendingContentFor(PermissionList::MANAGE_NEWS)['articles']['items'];
+
+    expect(array_column($items, 'title'))->toBe(['{"en":"Old"}', '{"en":"Recent"}'])
+        ->and($items[0]['image'])->toEndWith('/storage/uploads/a.jpg')
+        ->and($items[1]['image'])->toBeNull();
+});
+
 it('gives each user what they manage', function () {
     $article = NewsArticle::create(['title' => '{"en":"News"}', 'content' => '{"en":"Text"}', 'status' => 3]);
     $page = Page::create(['name' => 'home', 'title' => '{"en":"Home"}']);

@@ -20,6 +20,11 @@ use Illuminate\Support\Str;
  */
 class PendingContent
 {
+    public function __construct(private readonly ImageVariants $images)
+    {
+        //
+    }
+
     // How many of each are listed. The totals count them all
     private const LIMIT = 5;
 
@@ -41,6 +46,8 @@ class PendingContent
     }
 
     /**
+     * The first to wait comes first.
+     *
      * @return array<string, mixed>
      */
     private function articles(): array
@@ -49,11 +56,12 @@ class PendingContent
 
         return [
             'total' => $articles->count(),
-            'items' => $articles->with('author')->latest('updated_at')->limit(self::LIMIT)
-                ->get(['id', 'title', 'author_id', 'updated_at'])
+            'items' => $articles->with('author')->oldest('updated_at')->oldest('id')->limit(self::LIMIT)
+                ->get(['id', 'title', 'featured_image', 'author_id', 'updated_at'])
                 ->map(fn (NewsArticle $article) => [
                     'id' => $article->id,
                     'title' => $article->title,
+                    'image' => $this->imageOf($article),
                     'user' => $article->author?->fullname,
                     'date' => $article->updated_at,
                 ])->values(),
@@ -80,6 +88,7 @@ class PendingContent
                 'type' => $draft->type === ContentHistory::SECTION ? ContentHistory::PAGE : $draft->type,
                 'id' => (int) Str::before($draft->key, ':'),
                 'user' => $draft->user?->fullname,
+                'avatar' => $draft->user?->avatar_url,
                 'date' => $draft->updated_at,
             ])
             ->unique(fn (array $draft) => "{$draft['type']}:{$draft['id']}");
@@ -139,9 +148,20 @@ class PendingContent
                     'id' => $comment->id,
                     'content' => Str::limit((string) $comment->content, 150),
                     'user' => $comment->name ?: $comment->author?->fullname,
+                    'avatar' => $comment->author?->avatar_url,
                     'article' => $comment->article?->title,
                     'date' => $comment->created_at,
                 ])->values(),
         ];
+    }
+
+    /**
+     * A light copy when there is one.
+     */
+    private function imageOf(NewsArticle $article): ?string
+    {
+        $path = (string) $article->featured_image;
+
+        return $path !== '' && ! Str::isUrl($path) ? $this->images->preview($path) ?? $article->featured_image_url : $article->featured_image_url;
     }
 }
