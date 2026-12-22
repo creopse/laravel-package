@@ -112,8 +112,13 @@ it('unsubscribes from the link, after a confirmation', function () {
         ->and(NewsletterEmail::whereNull('unsubscribed_at')->count())->toBe(1);
 
     // The link of someone else cannot be guessed
-    $this->post('/newsletter/unsubscribe/2')->assertForbidden();
-    $this->post(str_replace('/1?', '/2?', $url))->assertForbidden();
+    $other = NewsletterEmail::where('email', 'bob@example.com')->first();
+    $forged = str_replace("/{$subscriber->id}?", "/{$other->id}?", $url);
+
+    expect($forged)->not->toBe($url);
+    $this->post("/newsletter/unsubscribe/{$other->id}")->assertForbidden();
+    $this->post($forged)->assertForbidden();
+    expect($other->fresh()->unsubscribed_at)->toBeNull();
 });
 
 it('sends nothing to those who left, before or during the send', function () {
@@ -231,10 +236,11 @@ it('does not tell a visitor who is subscribed', function () {
 
 it('tells a manager that an address is already there', function () {
     asManager();
+    $id = NewsletterEmail::where('email', 'ann@example.com')->value('id');
 
     $this->postJson('/api/newsletter/emails', ['email' => 'bob@example.com'])->assertStatus(422);
-    $this->putJson('/api/newsletter/emails/1', ['email' => 'bob@example.com'])->assertStatus(422);
-    $this->putJson('/api/newsletter/emails/1', ['email' => 'ann@example.com'])->assertOk();
+    $this->putJson("/api/newsletter/emails/{$id}", ['email' => 'bob@example.com'])->assertStatus(422);
+    $this->putJson("/api/newsletter/emails/{$id}", ['email' => 'ann@example.com'])->assertOk();
 });
 
 it('imports a list without bringing back those who left', function () {
@@ -249,8 +255,8 @@ it('imports a list without bringing back those who left', function () {
 });
 
 it('keeps all this from the other accounts', function (string $url) {
-    campaign();
+    $url = str_replace('{id}', (string) campaign()->id, $url);
     $this->postJson($url)->assertStatus(401);
     Sanctum::actingAs(User::factory()->create(), ['*']);
     $this->postJson($url)->assertForbidden();
-})->with(['/api/newsletter/campaigns/1/send', '/api/newsletter/campaigns/1/stop', '/api/newsletter/campaigns/1/test', '/api/newsletter/emails/import', '/api/newsletter/phones/import']);
+})->with(['/api/newsletter/campaigns/{id}/send', '/api/newsletter/campaigns/{id}/stop', '/api/newsletter/campaigns/{id}/test', '/api/newsletter/emails/import', '/api/newsletter/phones/import']);
