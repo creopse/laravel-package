@@ -17,6 +17,7 @@
 
 ### Check after upgrading
 
+- **Plugins that are active start running their server side** when their identifier is `vendor/name`. Until now only their screens were loaded.
 - **Visits.** `GET /api/visits` now gives figures (total, last 30 days, the 30 days before, each day, countries) instead of every visit with the address of the visitor. `GET /api/visitors` gives a number instead of the addresses. The visits of those who manage the site no longer count.
 - **Media files.** `DELETE /api/media-files/force/{id}` answers 409 for a file that is not in the trash. Before, a file selected in the library, then hidden by opening the trash, was deleted for good.
 - **Members of the site.** An account that has a profile of the site, or only the role of a member, is refused by the sign-in of the panel before any session is opened.
@@ -27,6 +28,9 @@
 
 ### Fixed
 
+- **Plugins.** An active plugin whose identifier is `vendor/name` loads its server side: its routes answered 404. A plugin can be updated from the panel with PHP 8.2 and 8.3. The archive of another plugin is refused (`plugin/other`), and one that is not a plugin gives 422 (`plugin/invalid`) instead of 500. Removing a plugin removes its tables, whatever was installed after it. A plugin that fails to start no longer stops the site.
+- **Files sent to the API work with Laravel 12.78 and 13.49.** They were copied among the plain values of the request, which these versions refuse: installing a plugin answered that the file failed to upload. Read a file with `$request->file()`: `$request->input()` no longer gives it.
+- `PUT /api/users/self/{id}` gives 422 for a phone number already used or an empty name, instead of 500.
 - The message sent to an imported user has their password. It was empty before.
 - `PUT /api/users/{id}` with an empty list of `roles` takes every role away, and answers 422 for an e-mail address already used, instead of 500.
 - Creating a user with the address of a deleted account answers 409 with `user/deleted_account`, and `POST /api/users/{id}/restore` brings the account back.

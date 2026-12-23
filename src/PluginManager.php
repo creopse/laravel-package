@@ -49,7 +49,8 @@ class PluginManager
             try {
                 $manifest = $this->readManifest($pluginPath);
 
-                if (empty($activeState[$manifest['id']])) {
+                // The panel saves the state under the name of the folder
+                if (empty($activeState[$this->sanitizeId($manifest['id'])]) && empty($activeState[$manifest['id']])) {
                     continue;
                 }
 
@@ -104,7 +105,12 @@ class PluginManager
     public function bootAll(): void
     {
         foreach ($this->plugins as $plugin) {
-            $plugin->boot($this);
+            try {
+                $plugin->boot($this);
+            } catch (\Throwable $e) {
+                // One broken plugin must not take the site down
+                report($e);
+            }
         }
     }
 
