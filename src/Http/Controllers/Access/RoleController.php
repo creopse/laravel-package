@@ -3,12 +3,16 @@
 namespace Creopse\Creopse\Http\Controllers\Access;
 
 use Creopse\Creopse\Enums\AccessGuard;
+use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Enums\UserRole;
+use Creopse\Creopse\Helpers\AccessRules;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\Access\RoleRequest;
 use Creopse\Creopse\Models\Role;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Traits\AuthorizesOwnUserData;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 
 class RoleController extends Controller
@@ -43,6 +47,15 @@ class RoleController extends Controller
     public function store(RoleRequest $request)
     {
         $validated = $request->validated();
+
+        // A role of Creopse under another context would pass for the real one
+        if (UserRole::tryFrom($validated['name'])) {
+            return $this->refuse(ResponseErrorCode::ACCESS_PROTECTED, 'This name is used by Creopse');
+        }
+
+        if ($refused = $this->rejectPermissions($validated['permissions'] ?? [])) {
+            return $refused;
+        }
 
         $role = Role::create([
             'name' => $validated['name'],
@@ -83,6 +96,20 @@ class RoleController extends Controller
     {
         $validated = $request->validated();
 
+        if ($refused = $this->rejectRole($role)) {
+            return $refused;
+        }
+
+        $renamed = $validated['name'] !== $role->name || $validated['guard_name'] !== $role->guard_name;
+
+        if ($renamed && (AccessRules::isNativeRole($role) || UserRole::tryFrom($validated['name']))) {
+            return $this->refuse(ResponseErrorCode::ACCESS_PROTECTED, 'Creopse relies on this role');
+        }
+
+        if ($refused = $this->rejectPermissions($validated['permissions'] ?? [])) {
+            return $refused;
+        }
+
         $role->update([
             'name' => $validated['name'],
             'display_name' => $validated['display_name'],
@@ -112,6 +139,14 @@ class RoleController extends Controller
      */
     public function destroy(Role $role)
     {
+        if (AccessRules::isNativeRole($role)) {
+            return $this->refuse(ResponseErrorCode::ACCESS_PROTECTED, 'Creopse relies on this role');
+        }
+
+        if ($refused = $this->rejectRole($role)) {
+            return $refused;
+        }
+
         $role->delete();
 
         return $this->sendResponse(
@@ -119,5 +154,35 @@ class RoleController extends Controller
             ResponseStatusCode::OK,
             'Role deleted successfully'
         );
+    }
+
+    private function refuse(ResponseErrorCode $code, string $message): JsonResponse
+    {
+        return $this->sendResponse(null, ResponseStatusCode::FORBIDDEN, $message, $code);
+    }
+
+    /**
+     * The role of the super administrators always has every right, and nobody
+     * changes a role that has rights they do not have.
+     */
+    private function rejectRole(Role $role): ?JsonResponse
+    {
+        if ($role->name === UserRole::SUPER_ADMIN->value) {
+            return $this->refuse(ResponseErrorCode::ACCESS_PROTECTED, 'The role of the super administrators cannot be changed');
+        }
+
+        return AccessRules::canManageRole(Auth::user(), $role)
+            ? null
+            : $this->refuse(ResponseErrorCode::ACCESS_NOT_ENOUGH_RIGHTS, 'This role has rights you do not have');
+    }
+
+    /**
+     * @param  array<int, array{name: string}>  $permissions
+     */
+    private function rejectPermissions(array $permissions): ?JsonResponse
+    {
+        return AccessRules::canGivePermissions(Auth::user(), array_column($permissions, 'name'))
+            ? null
+            : $this->refuse(ResponseErrorCode::ACCESS_NOT_ENOUGH_RIGHTS, 'You can only give permissions you have');
     }
 }

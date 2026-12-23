@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Security
+
+- **Managing users or roles no longer gives more rights than one has.** Anyone who could edit users, such as an administrator, could give themselves the role of the super administrators, change the e-mail address and the password of one, or delete them. An account, a role or a permission that has rights the caller does not have is now refused with 403 (`access/not_enough_rights`).
+- Nobody deletes or disables their own account from the management of the users, and the last super administrator keeps the role. The roles and permissions of Creopse cannot be renamed or deleted.
+- A member of the site can no longer give themselves the profile of an administrator.
+
 ### Added
 
 - **Mail server.** The installer has an optional step to set the mail server (SMTP), and **Settings → E-mails** the same form for those who manage the settings. A test message must leave before anything is saved, and changing it asks for the password of the account. The dashboard reminds it while no e-mail can leave.

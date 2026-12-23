@@ -156,6 +156,22 @@ class RegistrationController extends Controller
 
         $user = User::find($request->input('id'));
 
+        // A member of the site must not open the panel by giving themselves
+        // the profile of an administrator
+        if (
+            $user
+            && $user->id === Auth::id()
+            && $request->input('type') == ProfileType::ADMIN->value
+            && ! $user->canOpenAdmin()
+        ) {
+            return $this->sendResponse(
+                null,
+                ResponseStatusCode::FORBIDDEN,
+                'You are not allowed to access this resource',
+                ResponseErrorCode::AUTH_NO_ADMIN_ACCESS
+            );
+        }
+
         // Check if user already has profile
         if ($user->profile) {
             return $this->sendResponse(
