@@ -44,6 +44,9 @@ Route::middleware('auth:sanctum')->group(function () use ($readMedia, $uploadMed
         // Search media files
         Route::get('/search/{query?}', [MediaFileController::class, 'searchMediaFiles'])->middleware($readMedia)->name('search');
 
+        // What an upload is refused for
+        Route::get('/upload/limits', [MediaFileController::class, 'uploadLimits'])->middleware($uploadMedia)->name('upload.limits');
+
         // Upload media file
         Route::post('/upload', [MediaFileController::class, 'upload'])->middleware($uploadMedia)->name('upload');
 

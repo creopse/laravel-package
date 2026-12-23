@@ -14,7 +14,7 @@ class SafeUpload implements ValidationRule
      * served from the same domain as the admin, so any of these could run
      * server-side code or script in an administrator's session.
      */
-    private const BLOCKED_EXTENSIONS = [
+    public const BLOCKED_EXTENSIONS = [
         'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phps', 'phar',
         'cgi', 'pl', 'py', 'sh', 'asp', 'aspx', 'jsp',
         'htaccess', 'htpasswd',
