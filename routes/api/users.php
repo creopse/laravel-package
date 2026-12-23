@@ -47,6 +47,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::middleware(['permission:'.PermissionList::CREATE_USER->value])->post('/import', [UserController::class, 'import'])->name('import');
 
+        Route::middleware(['permission:'.PermissionList::CREATE_USER->value])->post('/{user}/restore', [UserController::class, 'restore'])->withTrashed()->name('restore');
+
         Route::middleware(['permission:'.PermissionList::EDIT_USER->value])->put('/{user}', [UserController::class, 'update'])->name('update');
 
         Route::middleware(['permission:'.PermissionList::DELETE_USER->value])->delete('/{user}', [UserController::class, 'destroy'])->name('destroy');

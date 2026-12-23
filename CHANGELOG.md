@@ -27,6 +27,12 @@
 
 ### Fixed
 
+- The message sent to an imported user has their password. It was empty before.
+- `PUT /api/users/{id}` with an empty list of `roles` takes every role away, and answers 422 for an e-mail address already used, instead of 500.
+- Creating a user with the address of a deleted account answers 409 with `user/deleted_account`, and `POST /api/users/{id}/restore` brings the account back.
+- A role or a permission with a name already used, without a description or without permissions no longer ends with an error 500.
+- `GET /api/users` finds a full name, and takes `profileTypes[]` and `roles[]`. `GET /api/roles` says how many users have each role.
+- The videos are searched in their texts, whatever the accents, and no longer in the codes of the languages. A video of YouTube with quotes in its title is saved correctly.
 - `PUT /api/app-information` refuses an e-mail address of the site that is not one, instead of saving it.
 - The months to filter articles and media files no longer end with an error 500 on SQLite.
 - The dashboard no longer loads every visit of the site: it slowed down as the site grew. One migration adds an index to the visits table.

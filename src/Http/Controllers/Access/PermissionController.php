@@ -49,7 +49,7 @@ class PermissionController extends Controller
         $permission = Permission::create([
             'name' => $validated['name'],
             'display_name' => $validated['display_name'],
-            'description' => $validated['description'],
+            'description' => $validated['description'] ?? '',
             'guard_name' => $validated['guard_name'] ?? AccessGuard::ADMIN->value,
         ]);
 
@@ -84,7 +84,7 @@ class PermissionController extends Controller
             );
         }
 
-        $permission->update($validated);
+        $permission->update([...$validated, 'description' => $validated['description'] ?? '']);
 
         return $this->sendResponse(
             $permission,

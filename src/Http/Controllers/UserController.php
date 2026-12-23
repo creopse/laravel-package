@@ -14,6 +14,7 @@ use Creopse\Creopse\Events\Auth\UserRegisteredEvent;
 use Creopse\Creopse\Helpers\AccessRules;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Helpers\PasswordPolicy;
+use Creopse\Creopse\Helpers\SearchText;
 use Creopse\Creopse\Helpers\UsernameGenerator;
 use Creopse\Creopse\Helpers\UsernameRule;
 use Creopse\Creopse\Http\Resources\UserResource;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Inertia\Response;
 
 class UserController extends Controller
@@ -44,6 +46,8 @@ class UserController extends Controller
         'preferences',
     ];
 
+    private const SEARCHABLE_FIELDS = ['firstname', 'lastname', 'username', 'email'];
+
     /**
      * Display a listing of the resource.
      */
@@ -56,11 +60,16 @@ class UserController extends Controller
 
             $users = User::query();
 
-            if ($query) {
-                $users = $users->where('firstname', 'like', '%'.$query.'%')
-                    ->orWhere('lastname', 'like', '%'.$query.'%')
-                    ->orWhere('username', 'like', '%'.$query.'%')
-                    ->orWhere('email', 'like', '%'.$query.'%');
+            if (is_string($query) && $query !== '') {
+                SearchText::whereContains($users, self::SEARCHABLE_FIELDS, $query);
+            }
+
+            if ($types = array_filter((array) $this->queryParameter($request, 'profileTypes'), is_string(...))) {
+                $users->whereIn('profile_type', $types);
+            }
+
+            if ($roles = array_filter((array) $request->query('roles'), is_string(...))) {
+                $users->whereHas('roles', fn ($query) => $query->whereIn('name', $roles));
             }
 
             $users->with('profile', 'roles', 'permissions');
@@ -100,6 +109,20 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
+        $deleted = is_string($request->input('email'))
+            ? User::onlyTrashed()->where('email', $request->input('email'))->first()
+            : null;
+
+        // Its address cannot be used again, but the account can come back
+        if ($deleted && AccessRules::canManageUser(Auth::user(), $deleted)) {
+            return $this->sendResponse(
+                ['id' => $deleted->id, 'fullname' => $deleted->fullname],
+                ResponseStatusCode::CONFLICT,
+                'A deleted account has this address',
+                ResponseErrorCode::USER_DELETED_ACCOUNT
+            );
+        }
+
         $validator = Validator::make($request->all(), [
             'username' => ['sometimes', ...UsernameRule::rules()],
             'lastname' => 'required',
@@ -109,6 +132,8 @@ class UserController extends Controller
             'account_status' => 'sometimes',
             'preferences' => 'sometimes|array',
             'avatar' => 'sometimes',
+            'roles' => 'nullable|array',
+            'roles.*' => 'string|exists:roles,name',
         ]);
 
         // If data not valid return error
@@ -188,7 +213,7 @@ class UserController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'users' => 'required|array',
-            'users.*.username' => ['sometimes', 'string', 'max:255', 'not_regex:/@/', 'unique:users,username'],
+            'users.*.username' => ['nullable', 'string', 'max:255', 'not_regex:/@/', 'distinct:ignore_case', 'unique:users,username'],
             'users.*.lastname' => 'required',
             'users.*.firstname' => 'required',
             'users.*.email' => [
@@ -209,7 +234,7 @@ class UserController extends Controller
 
         $users = [];
         foreach ($request->input('users') as $userData) {
-            $password = Hash::make(Functions::genPassword(12));
+            $password = Functions::genPassword(12);
             $accountStatus = AccountStatus::ENABLED->value;
             $authType = AuthType::EMAIL_PASSWORD->value;
             $uid = Functions::generateUid();
@@ -220,6 +245,11 @@ class UserController extends Controller
             if ($user) {
                 if ($user->trashed() && AccessRules::canManageUser(Auth::user(), $user)) {
                     $user->restore();
+
+                    // The message says this one
+                    if ($request->input('send_credentials_email')) {
+                        $user->update(['password' => Hash::make($password)]);
+                    }
                 } else {
                     continue;
                 }
@@ -229,7 +259,7 @@ class UserController extends Controller
                     'lastname' => $userData['lastname'],
                     'firstname' => $userData['firstname'],
                     'email' => $userData['email'],
-                    'password' => $password,
+                    'password' => Hash::make($password),
                     'account_status' => $accountStatus,
                     'auth_type' => $authType,
                     'uid' => $uid,
@@ -262,7 +292,7 @@ class UserController extends Controller
                 Mail::to($user)->queue(new CommonMail(
                     [
                         'title' => __('creopse::notifications.welcome_user.title', ['appName' => $appName]),
-                        'message' => __('creopse::notifications.welcome_user.content_1').' '.__('creopse::notifications.welcome_user.content_2', ['password' => $request->input('password')]),
+                        'message' => __('creopse::notifications.welcome_user.content_1').' '.__('creopse::notifications.welcome_user.content_2', ['password' => $password]),
                     ],
                 ));
             }
@@ -318,11 +348,7 @@ class UserController extends Controller
      */
     public function searchUsers(Request $request, string $query = '')
     {
-        $users = User::where('firstname', 'like', '%'.$query.'%')
-            ->orWhere('lastname', 'like', '%'.$query.'%')
-            ->orWhere('username', 'like', '%'.$query.'%')
-            ->orWhere('email', 'like', '%'.$query.'%')
-            ->get();
+        $users = SearchText::whereContains(User::query(), self::SEARCHABLE_FIELDS, $query)->get();
 
         return $this->sendResponse(UserResource::collection($users->load(['profile', 'roles', 'permissions'])));
     }
@@ -369,6 +395,12 @@ class UserController extends Controller
             $request->validate(['username' => UsernameRule::rules()]);
         }
 
+        $request->validate([
+            'email' => ['sometimes', 'nullable', 'email', Rule::unique('users')->ignore($user->id)],
+            'roles' => ['sometimes', 'nullable', 'array'],
+            'roles.*' => ['string', 'exists:roles,name'],
+        ]);
+
         $user->update($request->except(['roles', 'send_credentials_email', 'account_status', 'password']));
 
         if ($request->has('account_status')) {
@@ -384,7 +416,8 @@ class UserController extends Controller
             }
         }
 
-        if ($request->input('roles') && is_array($request->input('roles'))) {
+        // An empty list takes every role away
+        if (is_array($request->input('roles'))) {
             $user->syncRoles($request->input('roles'));
         }
 
@@ -420,6 +453,24 @@ class UserController extends Controller
             new UserResource($user->load(['profile', 'roles', 'permissions'])),
             ResponseStatusCode::OK,
             'User updated successfully'
+        );
+    }
+
+    /**
+     * Bring back a deleted account, as it was.
+     */
+    public function restore(User $user)
+    {
+        if (! AccessRules::canManageUser(Auth::user(), $user)) {
+            return $this->refuse(ResponseErrorCode::ACCESS_NOT_ENOUGH_RIGHTS, 'This account has rights you do not have');
+        }
+
+        $user->restore();
+
+        return $this->sendResponse(
+            new UserResource($user->load(['profile', 'roles', 'permissions'])),
+            ResponseStatusCode::OK,
+            'User restored successfully'
         );
     }
 
@@ -629,7 +680,7 @@ class UserController extends Controller
         }
 
         $roles = $request->input('roles');
-        $demoted = $roles && is_array($roles) && ! in_array(UserRole::SUPER_ADMIN->value, $roles, true);
+        $demoted = is_array($roles) && ! in_array(UserRole::SUPER_ADMIN->value, $roles, true);
 
         if ($demoted && AccessRules::isLastSuperAdmin($user)) {
             return $this->refuse(ResponseErrorCode::ACCESS_LAST_SUPER_ADMIN, 'The site needs a super administrator');

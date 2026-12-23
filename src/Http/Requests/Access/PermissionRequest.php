@@ -2,10 +2,12 @@
 
 namespace Creopse\Creopse\Http\Requests\Access;
 
+use Creopse\Creopse\Enums\AccessGuard;
 use Creopse\Creopse\Traits\RequestValidationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class PermissionRequest extends FormRequest
 {
@@ -26,11 +28,18 @@ class PermissionRequest extends FormRequest
      */
     public function rules(): array
     {
+        $guard = $this->input('guard_name');
+
         return [
-            'name' => 'required|string',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('permissions', 'name')->where('guard_name', $guard)->ignore($this->route('permission')),
+            ],
             'display_name' => 'required|string',
-            'description' => 'sometimes|string',
-            'guard_name' => 'required|string',
+            'description' => 'sometimes|nullable|string',
+            'guard_name' => ['required', Rule::enum(AccessGuard::class)],
         ];
     }
 }
