@@ -56,6 +56,9 @@ enum ResponseErrorCode: string
     case AUTH_CODE_REQUIRED = 'auth/code_required';
     case AUTH_TOO_MANY_CODES = 'auth/too_many_codes';
 
+    // An address that belongs to a deleted account
+    case USER_DELETED_ACCOUNT = 'user/deleted_account';
+
     // ACCESS ERROR CODES
     case ACCESS_NOT_ENOUGH_RIGHTS = 'access/not_enough_rights';
     case ACCESS_PROTECTED = 'access/protected';

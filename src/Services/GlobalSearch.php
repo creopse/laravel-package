@@ -3,6 +3,7 @@
 namespace Creopse\Creopse\Services;
 
 use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Helpers\SearchText;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\MediaFile;
@@ -13,7 +14,6 @@ use Creopse\Creopse\Models\User;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 /**
  * Finds a content of the site by its name, for the search of the admin panel.
@@ -45,8 +45,8 @@ class GlobalSearch
     public function for(Authorizable $user, string $query): array
     {
         $this->query = $query;
-        $this->text = $this->normalize($query);
-        $this->words = array_values(array_unique(array_filter(explode(' ', $this->text), fn (string $word) => $word !== '')));
+        $this->text = SearchText::normalize($query);
+        $this->words = SearchText::words($query);
 
         $can = fn (PermissionList ...$permissions) => $this->words !== []
             && collect($permissions)->contains(fn (PermissionList $permission) => $user->can($permission->value));
@@ -74,7 +74,7 @@ class GlobalSearch
     {
         return $this->best(
             $query->toBase()->select(['id', 'title', ...$columns])->lazyById(1000),
-            fn (object $row) => $this->textsOf($row->title),
+            fn (object $row) => SearchText::languages($row->title),
         )->map(fn (object $row) => (array) $row)->all();
     }
 
@@ -105,7 +105,7 @@ class GlobalSearch
         return $this->best(
             $rows,
             fn (object $row) => collect([$row->title, ...array_values($row->content_model_data)])
-                ->flatMap(fn (?string $value) => $this->textsOf($value))->all(),
+                ->flatMap(fn (?string $value) => SearchText::languages($value))->all(),
         )->map(fn (object $row) => [
             'id' => $row->id,
             'title' => $row->title,
@@ -162,19 +162,7 @@ class GlobalSearch
      */
     private function containing(Builder $query, array $columns): Builder
     {
-        foreach (preg_split('/\s+/u', $this->query, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            // "_" stands for any character: some databases tell "É" from "é",
-            // and the comparison that follows is exact
-            $pattern = '%'.preg_replace('/[^\x20-\x7E]|[%\\\\]/u', '_', $word).'%';
-
-            $query->where(function (Builder $query) use ($columns, $pattern) {
-                foreach ($columns as $column) {
-                    $query->orWhere($column, 'like', $pattern);
-                }
-            });
-        }
-
-        return $query->latest('id')->limit(200);
+        return SearchText::whereContains($query, $columns, $this->query)->latest('id')->limit(200);
     }
 
     /**
@@ -209,7 +197,7 @@ class GlobalSearch
      */
     private function rank(array $texts): ?int
     {
-        $texts = array_map($this->normalize(...), $texts);
+        $texts = array_map(SearchText::normalize(...), $texts);
         $all = implode("\n", $texts);
 
         foreach ($this->words as $word) {
@@ -230,25 +218,5 @@ class GlobalSearch
         }
 
         return $rank;
-    }
-
-    /**
-     * The text of each language, or the text itself.
-     *
-     * @return list<string>
-     */
-    private function textsOf(?string $value): array
-    {
-        $languages = is_string($value) && str_starts_with($value, '{') ? json_decode($value, true) : null;
-
-        return array_values(array_filter(is_array($languages) ? $languages : [$value], fn ($text) => is_string($text) && $text !== ''));
-    }
-
-    private function normalize(string $text): string
-    {
-        $text = Str::squish(Str::lower(strip_tags($text)));
-
-        // Only the Latin letters have an equivalent without accents
-        return preg_match('/[^\p{Latin}\p{Common}\p{Inherited}]/u', $text) ? $text : Str::ascii($text);
     }
 }

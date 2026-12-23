@@ -14,6 +14,7 @@ use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Traits\AuthorizesOwnUserData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class RoleController extends Controller
 {
@@ -24,7 +25,23 @@ class RoleController extends Controller
      */
     public function index()
     {
-        return $this->sendResponse(Role::with('permissions')->get());
+        $table = config('permission.table_names.model_has_roles', 'model_has_roles');
+        $morphKey = config('permission.column_names.model_morph_key', 'model_id');
+
+        // An account may hold its role through the model of the site too
+        $users = DB::table($table)
+            ->join('users', 'users.id', '=', "{$table}.{$morphKey}")
+            ->whereNull('users.deleted_at')
+            ->groupBy('role_id')
+            ->select('role_id')
+            ->selectRaw('count(distinct users.id) as total')
+            ->pluck('total', 'role_id');
+
+        return $this->sendResponse(
+            Role::with('permissions')->get()->each(
+                fn (Role $role) => $role->setAttribute('users_count', (int) ($users[$role->id] ?? 0))
+            )
+        );
     }
 
     /**
@@ -60,11 +77,11 @@ class RoleController extends Controller
         $role = Role::create([
             'name' => $validated['name'],
             'display_name' => $validated['display_name'],
-            'description' => $validated['description'],
+            'description' => $validated['description'] ?? '',
             'guard_name' => $validated['guard_name'] ?? AccessGuard::ADMIN->value,
         ]);
 
-        if ($permissions = $validated['permissions']) {
+        if ($permissions = $validated['permissions'] ?? []) {
             $permissionNames = collect($permissions)
                 ->pluck('name')
                 ->filter()
@@ -113,7 +130,7 @@ class RoleController extends Controller
         $role->update([
             'name' => $validated['name'],
             'display_name' => $validated['display_name'],
-            'description' => $validated['description'],
+            'description' => $validated['description'] ?? '',
             'guard_name' => $validated['guard_name'],
         ]);
 

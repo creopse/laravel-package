@@ -5,6 +5,7 @@ namespace Creopse\Creopse\Http\Controllers\Content;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Enums\VideoItemSource;
+use Creopse\Creopse\Helpers\SearchText;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Resources\Content\VideoItemResource;
 use Creopse\Creopse\Models\VideoItem;
@@ -64,8 +65,8 @@ class VideoItemController extends Controller
                             'foreign_id' => $video['videoId'],
                         ],
                         [
-                            'title' => '{ "en": "'.$video['title'].'", "fr": "'.$video['title'].'" }',
-                            'description' => '{ "en": "'.$video['description'].'", "fr": "'.$video['description'].'" }',
+                            'title' => json_encode(['en' => $video['title'], 'fr' => $video['title']]),
+                            'description' => json_encode(['en' => $video['description'], 'fr' => $video['description']]),
                             'path' => 'https://www.youtube.com/embed/'.$video['videoId'].'?autoplay=1&rel=0',
                             'thumbnail' => $video['thumbnail'],
                             'source' => VideoItemSource::YOUTUBE->value,
@@ -90,11 +91,15 @@ class VideoItemController extends Controller
         $prepareQuery = function () use ($displayType, $categories, $isVisible, $source, $query) {
             $videoItems = VideoItem::query();
 
-            if ($query) {
-                $videoItems = $videoItems->where(function ($q) use ($query) {
-                    $q->where('title', 'like', '%'.$query.'%')
-                        ->orWhere('description', 'like', '%'.$query.'%');
-                });
+            if (is_string($query) && $query !== '') {
+                $found = VideoItem::query()->toBase()
+                    ->select(['id', 'title', 'description'])
+                    ->lazyById(500)
+                    ->filter(fn (object $video) => SearchText::matches([$video->title, $video->description], $query))
+                    ->pluck('id')
+                    ->all();
+
+                $videoItems = $videoItems->whereIntegerInRaw('id', $found);
             }
 
             if ($source && $source != 'all') {
@@ -190,8 +195,8 @@ class VideoItemController extends Controller
 
                     $videoItem = VideoItem::create([
                         'foreign_id' => $videoId,
-                        'title' => '{ "en": "'.$snippet['title'].'", "fr": "'.$snippet['title'].'" }',
-                        'description' => '{ "en": "'.$snippet['description'].'", "fr": "'.$snippet['description'].'" }',
+                        'title' => json_encode(['en' => $snippet['title'], 'fr' => $snippet['title']]),
+                        'description' => json_encode(['en' => $snippet['description'], 'fr' => $snippet['description']]),
                         'path' => 'https://www.youtube.com/embed/'.$videoId.'?autoplay=1&rel=0',
                         'thumbnail' => $this->getThumbnail($snippet['thumbnails']),
                         'source' => $request->input('source'),
@@ -317,8 +322,8 @@ class VideoItemController extends Controller
                     'foreign_id' => $video['videoId'],
                 ],
                 [
-                    'title' => '{ "en": "'.$video['title'].'", "fr": "'.$video['title'].'" }',
-                    'description' => '{ "en": "'.$video['description'].'", "fr": "'.$video['description'].'" }',
+                    'title' => json_encode(['en' => $video['title'], 'fr' => $video['title']]),
+                    'description' => json_encode(['en' => $video['description'], 'fr' => $video['description']]),
                     'path' => 'https://www.youtube.com/embed/'.$video['videoId'].'?autoplay=1&rel=0',
                     'thumbnail' => $video['thumbnail'],
                     'source' => VideoItemSource::YOUTUBE->value,
