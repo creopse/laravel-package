@@ -9,8 +9,8 @@ use Creopse\Creopse\Models\NewsCategory;
 use Creopse\Creopse\Models\NewsComment;
 use Creopse\Creopse\Models\NewsTag;
 use Creopse\Creopse\Models\User;
-use Creopse\Creopse\Models\UserSession;
 use Creopse\Creopse\Services\PendingContent;
+use Creopse\Creopse\Services\VisitStatistics;
 use Illuminate\Http\Request;
 
 class StatsController extends Controller
@@ -121,18 +121,19 @@ class StatsController extends Controller
     }
 
     /**
-     * Get visits.
+     * Figures on the visits, without the visits themselves: they hold the
+     * addresses of the visitors.
      */
-    public function getVisits()
+    public function getVisits(VisitStatistics $statistics)
     {
-        return $this->sendResponse(UserSession::whereNotNull('location_data')->get());
+        return $this->sendResponse($statistics->summary());
     }
 
     /**
-     * Get visitors.
+     * Count the distinct visitors.
      */
-    public function getVisitors()
+    public function getVisitors(VisitStatistics $statistics)
     {
-        return $this->sendResponse(UserSession::select('ip_address')->distinct()->whereNotNull('location_data')->get());
+        return $this->sendResponse($statistics->visitors());
     }
 }

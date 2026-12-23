@@ -10,6 +10,7 @@
 
 ### Check after upgrading
 
+- **Visits.** `GET /api/visits` now gives figures (total, last 30 days, the 30 days before, each day, countries) instead of every visit with the address of the visitor. `GET /api/visitors` gives a number instead of the addresses. The visits of those who manage the site no longer count.
 - **Members of the site.** An account that has a profile of the site, or only the role of a member, is refused by the sign-in of the panel before any session is opened.
 - **Usernames** can no longer contain `@`: someone could take the address of another person as a username. Existing ones keep working.
 - **Changing an e-mail address** now sends a link to verify the new address, instead of a link to reset the password.
@@ -18,6 +19,7 @@
 
 ### Fixed
 
+- The dashboard no longer loads every visit of the site: it slowed down as the site grew. One migration adds an index to the visits table.
 - The links of the e-mails sent to those who manage the site open the panel, not the site. The site shows a simple page to reset a password or verify an address when it has none of its own.
 - Wrong passwords no longer block "forgot password" from the same address, and guessing the password of one account from many addresses is slowed down.
 - An unreachable mail server no longer tells whether an address has an account.
