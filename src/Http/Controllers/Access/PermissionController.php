@@ -3,7 +3,9 @@
 namespace Creopse\Creopse\Http\Controllers\Access;
 
 use Creopse\Creopse\Enums\AccessGuard;
+use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Helpers\AccessRules;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\Access\PermissionRequest;
 use Creopse\Creopse\Models\Permission;
@@ -73,6 +75,15 @@ class PermissionController extends Controller
     {
         $validated = $request->validated();
 
+        if (AccessRules::isNativePermission($permission)) {
+            return $this->sendResponse(
+                null,
+                ResponseStatusCode::FORBIDDEN,
+                'Creopse relies on this permission',
+                ResponseErrorCode::ACCESS_PROTECTED
+            );
+        }
+
         $permission->update($validated);
 
         return $this->sendResponse(
@@ -87,6 +98,15 @@ class PermissionController extends Controller
      */
     public function destroy(Permission $permission)
     {
+        if (AccessRules::isNativePermission($permission)) {
+            return $this->sendResponse(
+                null,
+                ResponseStatusCode::FORBIDDEN,
+                'Creopse relies on this permission',
+                ResponseErrorCode::ACCESS_PROTECTED
+            );
+        }
+
         $permission->delete();
 
         return $this->sendResponse(

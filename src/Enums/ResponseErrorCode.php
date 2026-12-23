@@ -55,4 +55,10 @@ enum ResponseErrorCode: string
     case AUTH_CODE_EXPIRED = 'auth/code_expired';
     case AUTH_CODE_REQUIRED = 'auth/code_required';
     case AUTH_TOO_MANY_CODES = 'auth/too_many_codes';
+
+    // ACCESS ERROR CODES
+    case ACCESS_NOT_ENOUGH_RIGHTS = 'access/not_enough_rights';
+    case ACCESS_PROTECTED = 'access/protected';
+    case ACCESS_OWN_ACCOUNT = 'access/own_account';
+    case ACCESS_LAST_SUPER_ADMIN = 'access/last_super_admin';
 }

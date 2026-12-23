@@ -8,8 +8,10 @@ use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ProfileType;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Enums\UserRole;
 use Creopse\Creopse\Events\Auth\AccountActivatedEvent;
 use Creopse\Creopse\Events\Auth\UserRegisteredEvent;
+use Creopse\Creopse\Helpers\AccessRules;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Helpers\PasswordPolicy;
 use Creopse\Creopse\Helpers\UsernameGenerator;
@@ -119,6 +121,10 @@ class UserController extends Controller
             );
         }
 
+        if ($refused = $this->rejectRoles($request)) {
+            return $refused;
+        }
+
         $password = Hash::make($request->input('password'));
         $accountStatus = ($request->input('account_status') ?? null) !== null
             ? $request->input('account_status')
@@ -212,7 +218,7 @@ class UserController extends Controller
             $user = User::withTrashed()->where('email', $userData['email'])->first();
 
             if ($user) {
-                if ($user->trashed()) {
+                if ($user->trashed() && AccessRules::canManageUser(Auth::user(), $user)) {
                     $user->restore();
                 } else {
                     continue;
@@ -355,6 +361,10 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user)
     {
+        if ($refused = $this->rejectUpdate($request, $user)) {
+            return $refused;
+        }
+
         if ($request->filled('username') && $request->input('username') !== $user->username) {
             $request->validate(['username' => UsernameRule::rules()]);
         }
@@ -418,6 +428,14 @@ class UserController extends Controller
      */
     public function destroy(User $user)
     {
+        if ($user->id === Auth::id()) {
+            return $this->refuse(ResponseErrorCode::ACCESS_OWN_ACCOUNT, 'You cannot delete your own account here');
+        }
+
+        if (! AccessRules::canManageUser(Auth::user(), $user)) {
+            return $this->refuse(ResponseErrorCode::ACCESS_NOT_ENOUGH_RIGHTS, 'This account has rights you do not have');
+        }
+
         $user->delete();
 
         return $this->sendResponse(
@@ -576,6 +594,50 @@ class UserController extends Controller
      * permission, matching PermissionList::VIEW_USERS (already granted to
      * the admin role by the base permissions migration).
      */
+    private function refuse(ResponseErrorCode $code, string $message): JsonResponse
+    {
+        return $this->sendResponse(null, ResponseStatusCode::FORBIDDEN, $message, $code);
+    }
+
+    /**
+     * Refuse to give a role that has rights the caller does not have. The ones
+     * the account already has are left alone.
+     *
+     * @param  array<int, string>  $current
+     */
+    private function rejectRoles(Request $request, array $current = []): ?JsonResponse
+    {
+        $roles = is_array($request->input('roles')) ? $request->input('roles') : [];
+
+        if (AccessRules::canGiveRoles(Auth::user(), array_values(array_diff($roles, $current)))) {
+            return null;
+        }
+
+        return $this->refuse(ResponseErrorCode::ACCESS_NOT_ENOUGH_RIGHTS, 'This role has rights you do not have');
+    }
+
+    private function rejectUpdate(Request $request, User $user): ?JsonResponse
+    {
+        if (! AccessRules::canManageUser(Auth::user(), $user)) {
+            return $this->refuse(ResponseErrorCode::ACCESS_NOT_ENOUGH_RIGHTS, 'This account has rights you do not have');
+        }
+
+        $disabled = $request->has('account_status') && $request->input('account_status') != AccountStatus::ENABLED->value;
+
+        if ($disabled && $user->id === Auth::id()) {
+            return $this->refuse(ResponseErrorCode::ACCESS_OWN_ACCOUNT, 'You cannot disable your own account');
+        }
+
+        $roles = $request->input('roles');
+        $demoted = $roles && is_array($roles) && ! in_array(UserRole::SUPER_ADMIN->value, $roles, true);
+
+        if ($demoted && AccessRules::isLastSuperAdmin($user)) {
+            return $this->refuse(ResponseErrorCode::ACCESS_LAST_SUPER_ADMIN, 'The site needs a super administrator');
+        }
+
+        return $this->rejectRoles($request, AccessRules::roleNames($user)->all());
+    }
+
     private function authorizeViewingUser(User $user): ?JsonResponse
     {
         if (Auth::id() === $user->id || Auth::user()->can(PermissionList::VIEW_USERS->value)) {
