@@ -7,6 +7,7 @@ use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Notifications\ResetPasswordLink;
 use Creopse\Creopse\Notifications\VerifyEmailLink;
 use Creopse\Creopse\Services\LoginAttempts;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +27,12 @@ class SiteUser extends User
     {
         return 'user_id';
     }
+}
+
+// The profile a site gives to its members
+class VisitorProfile extends Model
+{
+    protected $table = 'users';
 }
 
 function account(array $values = [], ?string $role = null): User
@@ -157,7 +164,7 @@ it('opens no session of the panel for a visitor of the site', function (array $v
     expect(Auth::guard('admin')->check())->toBe($allowed);
 })->with([
     'member' => [[], 'user', false],
-    'other profile' => [['profile_type' => 'App\\Models\\SubscriberProfile'], null, false],
+    'other profile' => [['profile_type' => VisitorProfile::class], null, false],
     'manager' => [[], 'super-admin', true],
     'new account of the panel' => [[], null, true],
 ]);
