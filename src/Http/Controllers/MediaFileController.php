@@ -10,6 +10,7 @@ use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Rules\SafeUpload;
 use Creopse\Creopse\Services\ImageVariants;
 use Creopse\Creopse\Traits\HandlesMediaProcessing;
+use Creopse\Creopse\Traits\ListsMonths;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Validator;
 
 class MediaFileController extends Controller
 {
-    use HandlesMediaProcessing;
+    use HandlesMediaProcessing, ListsMonths;
 
     /**
      * Display a listing of the resource.
@@ -131,10 +132,7 @@ class MediaFileController extends Controller
      */
     public function showMonthsList(Request $request)
     {
-        $months = MediaFile::selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month')
-            ->groupBy('month')
-            ->orderBy('month', 'desc')
-            ->pluck('month');
+        $months = $this->monthsOf(MediaFile::query());
 
         return $this->sendResponse($months);
     }
@@ -151,6 +149,20 @@ class MediaFileController extends Controller
         $mediaFiles = MediaFile::where('name', 'like', '%'.$query.'%')->orWhere('title', 'like', '%'.$query.'%')->get();
 
         return $this->sendResponse(MediaFileResource::collection($mediaFiles));
+    }
+
+    /**
+     * What the server refuses, to say it before a file is sent.
+     */
+    public function uploadLimits(): JsonResponse
+    {
+        return $this->sendResponse([
+            'maxSize' => (int) min(
+                (int) config('creopse.uploads.max_size') * 1024,
+                UploadedFile::getMaxFilesize(),
+            ),
+            'blockedExtensions' => SafeUpload::BLOCKED_EXTENSIONS,
+        ]);
     }
 
     /**
@@ -339,6 +351,16 @@ class MediaFileController extends Controller
      */
     public function forceDestroy(MediaFile $mediaFile)
     {
+        // Only the trash is emptied for good: a file still in the library may
+        // have been selected before the trash was opened
+        if (! $mediaFile->trashed()) {
+            return $this->sendResponse(
+                null,
+                ResponseStatusCode::CONFLICT,
+                'The media file must be moved to the trash first',
+            );
+        }
+
         $mediaFile->forceDelete();
 
         return $this->sendResponse(

@@ -13,6 +13,7 @@ use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\NewsArticle;
 use Creopse\Creopse\Models\NewsTag;
 use Creopse\Creopse\Services\ContentHistory;
+use Creopse\Creopse\Traits\ListsMonths;
 use Creopse\Creopse\Traits\ProtectsContent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ use Inertia\Response;
 
 class ArticleController extends Controller
 {
-    use ProtectsContent;
+    use ListsMonths, ProtectsContent;
 
     /**
      * Display a listing of the resource.
@@ -369,10 +370,7 @@ class ArticleController extends Controller
      */
     public function showMonthsList(Request $request)
     {
-        $months = NewsArticle::selectRaw('DATE_FORMAT(created_at, "%Y-%m") as month')
-            ->groupBy('month')
-            ->orderBy('month', 'desc')
-            ->pluck('month');
+        $months = $this->monthsOf(NewsArticle::query());
 
         return $this->sendResponse($months);
     }
