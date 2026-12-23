@@ -1,0 +1,1 @@
+import{f as r,P as i}from"./main-6maq1pzT.js";import{u as n}from"./vue-i18n-Dp0nNT_M.js";const m=()=>{const{t:e}=n(),{getSettingValue:a}=r(),t=[{label:a("adminProfileTypeLabel")||e("admin"),value:i.ADMIN}];return{profileTypes:t,getProfileTypeLabel:l=>t.find(o=>o.value===l)?.label||e("other")}};export{m as u};

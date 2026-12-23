@@ -1,0 +1,1 @@
+.permission-picker[data-v-45ad9c8e]{border:1px solid rgba(128,128,128,.3);border-radius:3px}.permission-picker__group{&[data-v-45ad9c8e]{padding:8px 12px}+&[data-v-45ad9c8e]{border-top:1px solid rgba(128,128,128,.18)}}.permission-picker__items[data-v-45ad9c8e]{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;padding:6px 0 0 24px}

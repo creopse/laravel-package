@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
+
+Update as soon as possible: this version closes security holes of the management of the users.
+
+```bash
+composer update creopse/creopse -W
+php artisan creopse:update
+```
+
+One migration adds an index to the visits table. The files and the components of the site do not change. Plugins that use the multilingual field can be rebuilt with `@creopse/bridge` 0.3.3.
 
 ### Security
 
@@ -15,7 +24,6 @@
 - `GET /api/plugins/active` gives the active plugins to those who manage the content. Before, only those who manage the plugins saw the screens of the plugins in their menu.
 - `GET /api/media-files/upload/limits` gives the largest file the server accepts and the extensions it refuses. The panel says it before a file is sent.
 - `ADMIN_URL` in `.env`, when the panel has its own domain: the links of the e-mails use it.
-
 - `POST /api/translate` translates a text with the service set in the panel. DeepL never worked: it refuses the calls of a browser.
 - `GET` and `POST /api/bug-reports` send a report from the "About" page to `CREOPSE_BUG_REPORT_EMAIL`, for whoever sees that page. It answers `mail/not_configured` while no e-mail can leave.
 
