@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use ReflectionProperty;
 use TomLerendu\LaravelConvertCaseMiddleware\KeyCaseConverter;
 
 /**
@@ -23,9 +24,7 @@ class ConvertRequestToSnakeCase
             $request->files->replace($this->convert($files));
 
             // Laravel keeps the files it has already read, under their former names
-            (function () {
-                $this->convertedFiles = $this->convertUploadedFiles($this->files->all());
-            })->call($request);
+            (new ReflectionProperty(Request::class, 'convertedFiles'))->setValue($request, null);
         }
 
         return $next($request);
