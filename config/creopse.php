@@ -216,4 +216,15 @@ return [
     */
     'content_versions' => env('CREOPSE_CONTENT_VERSIONS', 30),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Bug Reports
+    |--------------------------------------------------------------------------
+    |
+    | Who receives the reports sent from the "About" page of the panel. When
+    | left empty, no report can be sent.
+    |
+    */
+    'bug_report_email' => env('CREOPSE_BUG_REPORT_EMAIL', 'noegnanih@gmail.com'),
+
 ];

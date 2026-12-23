@@ -54,17 +54,17 @@ it('still requires authentication to update app settings', function () {
     $response->assertStatus(401);
 });
 
-it('lets an editor read the full app settings index, secrets included', function () {
-    Sanctum::actingAs(User::factory()->create()->givePermissionTo(PermissionList::MANAGE_CONTENT->value), ['*']);
+it('gives the translation API keys only to who sets them', function (PermissionList $permission, bool $hasKeys) {
+    Sanctum::actingAs(User::factory()->create()->givePermissionTo($permission->value), ['*']);
 
     AppSetting::create(['key' => 'translation.googleTranslate.apiKey', 'value' => 'super-secret']);
 
-    $response = $this->getJson('/api/app-settings');
+    $settings = collect($this->getJson('/api/app-settings')->assertOk()->json('data'))->pluck('value', 'key');
 
-    $response->assertOk();
-    expect(collect($response->json('data'))->pluck('key'))
-        ->toContain('translation.googleTranslate.apiKey');
-});
+    // An editor only knows that texts can be translated
+    expect($settings->has('translation.googleTranslate.apiKey'))->toBe($hasKeys)
+        ->and($settings['translation.available'])->toBe('1');
+})->with([[PermissionList::MANAGE_APP_SETTINGS, true], [PermissionList::MANAGE_CONTENT, false]]);
 
 it('hides the translation API keys from an account that does not edit content', function () {
     Sanctum::actingAs(User::factory()->create(), ['*']);

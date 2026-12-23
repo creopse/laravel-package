@@ -7,6 +7,7 @@
 - **Managing users or roles no longer gives more rights than one has.** Anyone who could edit users, such as an administrator, could give themselves the role of the super administrators, change the e-mail address and the password of one, or delete them. An account, a role or a permission that has rights the caller does not have is now refused with 403 (`access/not_enough_rights`).
 - Nobody deletes or disables their own account from the management of the users, and the last super administrator keeps the role. The roles and permissions of Creopse cannot be renamed or deleted.
 - A member of the site can no longer give themselves the profile of an administrator.
+- The translation API keys only go to those who manage the settings. The others read `translation.available`, and the server translates.
 
 ### Added
 
@@ -15,8 +16,13 @@
 - `GET /api/media-files/upload/limits` gives the largest file the server accepts and the extensions it refuses. The panel says it before a file is sent.
 - `ADMIN_URL` in `.env`, when the panel has its own domain: the links of the e-mails use it.
 
+- `POST /api/translate` translates a text with the service set in the panel. DeepL never worked: it refuses the calls of a browser.
+- `GET` and `POST /api/bug-reports` send a report from the "About" page to `CREOPSE_BUG_REPORT_EMAIL`, for whoever sees that page. It answers `mail/not_configured` while no e-mail can leave.
+
 ### Check after upgrading
 
+- **Translation in the plugins.** The multilingual field of `@creopse/bridge` before 0.3.3 calls Google with the key: its button now only shows to those who manage the settings. Rebuild the plugin with the new version to get it back.
+- `PUT /api/app-settings` checks the values, and answers 422 with the errors by setting. The address of the panel cannot be one that the site already uses. A setting that Creopse does not know is still accepted, if it is a text.
 - **Plugins that are active start running their server side** when their identifier is `vendor/name`. Until now only their screens were loaded.
 - **Visits.** `GET /api/visits` now gives figures (total, last 30 days, the 30 days before, each day, countries) instead of every visit with the address of the visitor. `GET /api/visitors` gives a number instead of the addresses. The visits of those who manage the site no longer count.
 - **Media files.** `DELETE /api/media-files/force/{id}` answers 409 for a file that is not in the trash. Before, a file selected in the library, then hidden by opening the trash, was deleted for good.

@@ -32,6 +32,14 @@ enum ResponseErrorCode: string
     case MAIL_ACCESS_DENIED = 'mail/access_denied';
     case MAIL_UNREACHABLE = 'mail/unreachable';
     case MAIL_REFUSED = 'mail/refused';
+    case MAIL_NOT_CONFIGURED = 'mail/not_configured';
+
+    // Translation of the texts
+    case TRANSLATION_NOT_CONFIGURED = 'translation/not_configured';
+    case TRANSLATION_KEY_REFUSED = 'translation/key_refused';
+    case TRANSLATION_QUOTA = 'translation/quota';
+    case TRANSLATION_UNREACHABLE = 'translation/unreachable';
+    case TRANSLATION_FAILED = 'translation/failed';
 
     // AUTH ERROR CODES
     case AUTH_LOGIN_FAILED = 'auth/login_failed';
