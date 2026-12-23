@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- `PUT /api/app-information` refuses an e-mail address of the site that is not one, instead of saving it.
 - The months to filter articles and media files no longer end with an error 500 on SQLite.
 - The dashboard no longer loads every visit of the site: it slowed down as the site grew. One migration adds an index to the visits table.
 - The links of the e-mails sent to those who manage the site open the panel, not the site. The site shows a simple page to reset a password or verify an address when it has none of its own.
