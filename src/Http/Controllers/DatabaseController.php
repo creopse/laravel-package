@@ -5,12 +5,14 @@ namespace Creopse\Creopse\Http\Controllers;
 use Creopse\Creopse\Database\Seeders\AltDatabaseSeeder;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
-use Doctrine\DBAL\DriverManager;
+use Creopse\Creopse\Helpers\DatabaseInspector;
+use Creopse\Creopse\Helpers\EnvFile;
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 class DatabaseController extends Controller
@@ -26,13 +28,16 @@ class DatabaseController extends Controller
             return $this->sendResponse(
                 null,
                 ResponseStatusCode::OK,
-                'Connection established successfully to database: '.DB::connection()->getDatabaseName()
+                'Connection established successfully'
             );
         } catch (\Exception $e) {
+            // Anyone can call this: the details are for the log only
+            Log::warning('Could not connect to the database: '.$e->getMessage());
+
             return $this->sendResponse(
                 null,
                 ResponseStatusCode::SERVICE_UNAVAILABLE,
-                'Could not connect to the database. Error: '.$e->getMessage()
+                'Could not connect to the database'
             );
         }
     }
@@ -42,199 +47,114 @@ class DatabaseController extends Controller
      */
     public function test(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'host' => 'required|string|max:255',
-            'port' => 'required|integer|between:1,65535',
-            'username' => 'required|string|max:32',
-            'password' => 'sometimes',
-            'dbname' => 'required|string|max:64|regex:/^[a-zA-Z0-9_]+$/',
-        ]);
+        $validator = $this->validator($request);
 
-        // If data not valid return error
         if ($validator->fails()) {
-            return $this->sendResponse(
-                $validator->errors(),
-                ResponseStatusCode::UNPROCESSABLE_ENTITY,
-                'Validation failed',
-                ResponseErrorCode::FORM_INVALID_DATA
-            );
+            return $this->invalid($validator);
         }
 
         try {
-            $connection = DriverManager::getConnection([
-                'driver' => 'pdo_mysql',
-                'host' => $request->input('host') === 'localhost' ? '127.0.0.1' : $request->input('host'),
-                'port' => $request->input('port'),
-                'user' => $request->input('username'),
-                'password' => $request->input('password'),
-                'charset' => 'utf8mb4',
-            ]);
-
-            // Test connection by executing a simple query
-            $connection->executeQuery('SELECT 1');
-
-            // Check if database already exists
-            $result = $connection->executeQuery(
-                'SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?',
-                [$request->input('dbname')]
+            $found = DatabaseInspector::inspect(
+                DatabaseInspector::connect($validator->validated()),
+                $request->input('dbname')
             );
-            $exists = $result->rowCount() > 0;
-
-            // Count tables in database if it exists
-            $tableCount = 0;
-            if ($exists) {
-                $tablesResult = $connection->executeQuery(
-                    'SELECT COUNT(*) as count FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ?',
-                    [$request->input('dbname')]
-                );
-                $tableCount = (int) $tablesResult->fetchOne();
-            }
-
-            return $this->sendResponse(
-                [
-                    'database_exists' => $exists,
-                    'table_count' => $tableCount,
-                ],
-                ResponseStatusCode::OK,
-                $exists
-                    ? "Connection successful. Database '{$request->input('dbname')}' already exists with {$tableCount} table(s)."
-                    : 'Connection successful. Ready to create database.'
-            );
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return $this->sendResponse(
                 null,
                 ResponseStatusCode::SERVICE_UNAVAILABLE,
-                'Connection failed: '.$e->getMessage()
+                'Connection failed: '.$e->getMessage(),
+                DatabaseInspector::reason($e)
             );
         }
+
+        return $this->sendResponse($found, ResponseStatusCode::OK, 'Connection successful');
     }
 
     /**
-     * Create database and update .env file
+     * Create the database if needed, and make it the one of the site
      */
     public function create(Request $request): JsonResponse
     {
-        // Strict validation
-        $validator = Validator::make($request->all(), [
-            'host' => 'required|string|max:255',
-            'port' => 'required|integer|between:1,65535',
-            'username' => 'required|string|max:32',
-            'password' => 'sometimes',
-            'dbname' => 'required|string|max:64|regex:/^[a-zA-Z0-9_]+$/',
-        ]);
+        $validator = $this->validator($request);
 
-        // If data not valid return error
         if ($validator->fails()) {
-            return $this->sendResponse(
-                $validator->errors(),
-                ResponseStatusCode::UNPROCESSABLE_ENTITY,
-                'Validation failed',
-                ResponseErrorCode::FORM_INVALID_DATA
-            );
+            return $this->invalid($validator);
         }
 
-        // Backup .env before any modification
-        $envPath = base_path('.env');
-        $backupPath = base_path('.env.backup');
-
-        // Database parameters
-        $host = $request->input('host') === 'localhost' ? '127.0.0.1' : $request->input('host');
-        $port = $request->input('port');
-        $username = $request->input('username');
-        $password = $request->input('password');
-        $dbname = $request->input('dbname');
+        $data = $validator->validated();
 
         try {
-            // 1. Create connection and database
-            $connection = DriverManager::getConnection([
-                'driver' => 'pdo_mysql',
-                'host' => $host,
-                'port' => $port,
-                'user' => $username,
-                'password' => $password,
-                'charset' => 'utf8mb4',
-            ]);
+            $connection = DatabaseInspector::connect($data);
+            $found = DatabaseInspector::inspect($connection, $data['dbname']);
 
-            // Check if database already exists
-            $result = $connection->executeQuery(
-                'SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?',
-                [$dbname]
-            );
-
-            if ($result->rowCount() === 0) {
-                // Database doesn't exist, create it
-                $connection->executeStatement(
-                    'CREATE DATABASE `'.$dbname.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+            // The tables of Creopse must not mix with those of something else
+            if ($found['state'] === DatabaseInspector::OTHER) {
+                return $this->sendResponse(
+                    null,
+                    ResponseStatusCode::CONFLICT,
+                    'The database holds the tables of another application',
+                    ResponseErrorCode::DATABASE_NOT_EMPTY
                 );
             }
-        } catch (\Exception $e) {
+
+            if (! $found['database_exists']) {
+                $connection->executeStatement(
+                    'CREATE DATABASE `'.$data['dbname'].'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+                );
+            }
+        } catch (\Throwable $e) {
             return $this->sendResponse(
                 null,
                 ResponseStatusCode::SERVICE_UNAVAILABLE,
-                'Database creation failed: '.$e->getMessage()
+                'Database creation failed: '.$e->getMessage(),
+                DatabaseInspector::reason($e)
             );
         }
 
         try {
-            // 2. Backup and update .env file
-            if (! File::exists($envPath)) {
-                $templatePath = base_path('.env.template') ?: base_path('.env.example');
-                if (! File::exists($templatePath)) {
-                    throw new \RuntimeException('.env.template or .env.example not found');
-                }
-                File::copy($templatePath, $envPath);
-            } else {
-                File::copy($envPath, $backupPath);
-            }
-
-            $this->updateEnvironmentFile($envPath, [
-                'DB_HOST' => $host,
-                'DB_PORT' => $port,
-                'DB_DATABASE' => $dbname,
-                'DB_USERNAME' => $username,
-                'DB_PASSWORD' => $password,
+            EnvFile::set([
+                'DB_CONNECTION' => 'mysql',
+                'DB_HOST' => $data['host'] === 'localhost' ? '127.0.0.1' : $data['host'],
+                'DB_PORT' => $data['port'],
+                'DB_DATABASE' => $data['dbname'],
+                'DB_USERNAME' => $data['username'],
+                'DB_PASSWORD' => $data['password'] ?? '',
             ]);
-
-            // 3. Clear config cache so Laravel picks up new params
-            Artisan::call('config:clear');
-
-            // 4. Test the new connection
-            config([
-                'database.connections.mysql.host' => $host,
-                'database.connections.mysql.port' => $port,
-                'database.connections.mysql.database' => $dbname,
-                'database.connections.mysql.username' => $username,
-                'database.connections.mysql.password' => $password,
-            ]);
-
-            DB::purge('mysql');
-            DB::reconnect('mysql');
-            DB::connection()->getPdo();
-
-            // 5. Clean up backup if everything went well
-            if (File::exists($backupPath)) {
-                File::delete($backupPath);
-            }
-
-            return $this->sendResponse(
-                null,
-                ResponseStatusCode::OK,
-                "Database '{$request->input('dbname')}' created successfully and .env file updated"
-            );
-        } catch (\Exception $e) {
-            // Rollback: restore backup
-            if (File::exists($backupPath)) {
-                File::copy($backupPath, $envPath);
-                File::delete($backupPath);
-                Artisan::call('config:clear');
-            }
-
+        } catch (\Throwable $e) {
             return $this->sendResponse(
                 null,
                 ResponseStatusCode::INTERNAL_SERVER_ERROR,
                 'Could not update .env file. Error: '.$e->getMessage()
             );
         }
+
+        return $this->sendResponse(
+            ['state' => $found['state']],
+            ResponseStatusCode::OK,
+            'Database ready and .env file updated'
+        );
+    }
+
+    private function validator(Request $request): ValidatorContract
+    {
+        return Validator::make($request->all(), [
+            'host' => 'required|string|max:255',
+            'port' => 'required|integer|between:1,65535',
+            'username' => 'required|string|max:32',
+            'password' => 'sometimes|nullable|string|max:255',
+            // Some hosts put a hyphen in the names they give
+            'dbname' => 'required|string|max:64|regex:/^[a-zA-Z0-9_-]+$/',
+        ]);
+    }
+
+    private function invalid(ValidatorContract $validator): JsonResponse
+    {
+        return $this->sendResponse(
+            $validator->errors(),
+            ResponseStatusCode::UNPROCESSABLE_ENTITY,
+            'Validation failed',
+            ResponseErrorCode::FORM_INVALID_DATA
+        );
     }
 
     /**
@@ -289,43 +209,5 @@ class DatabaseController extends Controller
                 'Database seeding failed. Error: '.$e->getMessage()
             );
         }
-    }
-
-    /**
-     * Update .env file with new values
-     */
-    private function updateEnvironmentFile(string $envPath, array $values): void
-    {
-        $envContent = File::get($envPath);
-
-        foreach ($values as $key => $value) {
-            $escapedValue = $this->escapeEnvironmentValue($value);
-            $pattern = "/^{$key}=.*$/m";
-
-            if (preg_match($pattern, $envContent)) {
-                // Update existing value
-                $envContent = preg_replace($pattern, "{$key}={$escapedValue}", $envContent);
-            } else {
-                // Add new line
-                $envContent .= "\n{$key}={$escapedValue}";
-            }
-        }
-
-        File::put($envPath, $envContent);
-    }
-
-    /**
-     * Escape special characters in .env values
-     */
-    private function escapeEnvironmentValue(mixed $value): string
-    {
-        $value = (string) $value;
-
-        // If value contains spaces, #, ; or quotes, wrap it in double quotes
-        if (preg_match('/[\s#;"\']/', $value)) {
-            return '"'.str_replace('"', '\\"', $value).'"';
-        }
-
-        return $value;
     }
 }

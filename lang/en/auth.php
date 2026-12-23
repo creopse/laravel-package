@@ -13,6 +13,9 @@ return [
     'email_verification' => 'Email verification',
     'email_verified_successfully' => 'Email successfully verified',
     'email_verified_successfully_text' => 'Your email address has been successfully verified. You can now access all the features.',
+    'back_to_site' => 'Back to the site',
+    'email_not_verified' => 'Email not verified',
+    'email_not_verified_text' => 'This link no longer matches your address. Ask for a new one from your account.',
     'failed' => 'These credentials do not match our records.',
     'login_code' => [
         'subject' => 'Your sign-in code for :name',
@@ -20,8 +23,10 @@ return [
         'validity' => 'It is valid for :minutes minutes and can be used once.',
         'warning' => 'If you are not trying to sign in, someone knows your password: change it, and do not give this code to anyone.',
     ],
+    'new_password' => 'New password',
     'password' => 'The password is incorrect.',
     'password_reset' => 'Password reset',
+    'password_reset_done' => 'Your password has been changed. You can sign in.',
     'reset_password' => 'Reset password',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
 ];

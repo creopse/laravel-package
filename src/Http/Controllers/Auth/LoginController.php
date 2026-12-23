@@ -11,6 +11,7 @@ use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\Auth\LoginRequest;
 use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\User;
+use Creopse\Creopse\Services\LoginAttempts;
 use Creopse\Creopse\Traits\CompletesLogin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -38,7 +39,18 @@ class LoginController extends Controller
             Auth::shouldUse($request->input('guard'));
         }
 
-        $userFound = User::where('email', $credentials['id'])->orWhere('username', $credentials['id'])->first();
+        // The e-mail first: a username can look like the address of someone else
+        // on the accounts created before UsernameRule
+        $userFound = User::where('email', $credentials['id'])->first()
+            ?? User::where('username', $credentials['id'])->first();
+
+        if ($userFound && LoginAttempts::exceeded($userFound, $request)) {
+            return $this->sendResponse(
+                null,
+                ResponseStatusCode::TOO_MANY_REQUESTS,
+                'Too many attempts'
+            );
+        }
 
         // SEC-11: credentials are verified before anything about the
         // account (existence or disabled status) is revealed. Returning a
@@ -63,6 +75,7 @@ class LoginController extends Controller
 
         if (! $credentialsValid) {
             if ($userFound) {
+                LoginAttempts::failed($userFound);
                 LoginLog::record(LoginLogEvent::LOGIN_FAILED, $userFound, $request);
             } elseif ($request->input('guard') === AccessGuard::ADMIN->value) {
                 LoginLog::recordUnknown($credentials['id'], $request);
@@ -75,6 +88,8 @@ class LoginController extends Controller
                 ResponseErrorCode::AUTH_INVALID_CREDENTIALS,
             );
         }
+
+        LoginAttempts::clear($userFound);
 
         if ($userFound->account_status == AccountStatus::DISABLED->value) {
 

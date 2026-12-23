@@ -17,6 +17,12 @@ use Illuminate\Support\Facades\Route;
 // admin frontend already gates the whole Plugins page behind manage-plugins
 // (creopse.admin/src/router/store.ts) - a permission that, notably, isn't
 // granted to the admin role by default, only super-admin. Match that here.
+// What the panel needs to show the plugins. Those who manage the content could
+// not ask for the list above, so their menu never had the pages of the plugins.
+Route::get('plugins/active', [PluginController::class, 'active'])
+    ->middleware('auth:sanctum')
+    ->name('plugins.active');
+
 Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_PLUGINS->value])->group(function () {
     Route::get('plugins', [PluginController::class, 'index'])->name('plugins.index');
     Route::get('plugins/{id}', [PluginController::class, 'show'])->name('plugins.show');

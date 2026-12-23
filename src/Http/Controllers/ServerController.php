@@ -4,10 +4,10 @@ namespace Creopse\Creopse\Http\Controllers;
 
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Helpers\EnvFile;
 use Creopse\Creopse\Helpers\InstallationState;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 
@@ -21,7 +21,7 @@ class ServerController extends Controller
         return $this->sendResponse(
             [
                 'app_url' => config('app.url'),
-                'admin_url' => config('app.admin_url'),
+                'admin_url' => config('creopse.admin_url'),
                 'session_domain' => config('session.domain'),
                 'installation_required' => InstallationState::isPending(),
             ],
@@ -50,90 +50,51 @@ class ServerController extends Controller
             );
         }
 
-        // Backup .env before modification
-        $envPath = base_path('.env');
-        $backupPath = base_path('.env.backup');
-
-        // Path to config.jsonc
         $configJsonPath = public_path('creopse/config.jsonc');
-        $configJsonBackupPath = public_path('creopse/config.jsonc.backup');
+        $previousConfig = File::exists($configJsonPath) ? File::get($configJsonPath) : null;
+
+        $appUrl = rtrim($request->input('app_url'), '/');
+        $adminUrl = rtrim($request->input('admin_url'), '/');
+        $appHost = (string) parse_url($appUrl, PHP_URL_HOST);
+        $adminHost = (string) parse_url($adminUrl, PHP_URL_HOST);
+
+        $statefulDomains = collect([
+            $appHost,
+            $this->authority($appUrl),
+            $adminHost,
+            $this->authority($adminUrl),
+        ])->unique()->filter()->implode(',');
+
+        $sessionDomain = $this->sessionDomain($appHost, $adminHost);
 
         try {
-            if (! File::exists($envPath)) {
-                $templatePath = base_path('.env.template') ?: base_path('.env.example');
-                if (! File::exists($templatePath)) {
-                    throw new \RuntimeException('.env.template or .env.example not found');
-                }
-                File::copy($templatePath, $envPath);
-            } else {
-                File::copy($envPath, $backupPath);
-            }
+            // First, as it is the one that can be put back
+            $this->updateConfigJsonc($configJsonPath, $appUrl);
 
-            if (File::exists($configJsonPath)) {
-                File::copy($configJsonPath, $configJsonBackupPath);
-            }
-
-            // Parse URLs to extract domains and ports
-            $appParsed = parse_url($request->input('app_url'));
-            $adminParsed = parse_url($request->input('admin_url'));
-
-            $appDomain = $appParsed['host'] ?? '';
-            $adminDomain = $adminParsed['host'] ?? '';
-            $adminPort = isset($adminParsed['port']) ? ":{$adminParsed['port']}" : '';
-
-            // Extract base domain for session (with leading dot for subdomain support)
-            $sessionDomain = $this->extractBaseDomain($appDomain);
-
-            // Build SANCTUM_STATEFUL_DOMAINS
-            $statefulDomains = collect([
-                $appDomain,
-                $adminDomain,
-                $adminDomain.$adminPort,
-            ])->unique()->filter()->implode(',');
-
-            // Update .env with new values
-            $this->updateEnvironmentFile($envPath, [
-                'APP_URL' => $request->input('app_url'),
-                'ADMIN_URL' => $request->input('admin_url'),
+            EnvFile::set([
+                'APP_URL' => $appUrl,
+                'ADMIN_URL' => $adminUrl,
                 'SANCTUM_STATEFUL_DOMAINS' => $statefulDomains,
                 'SESSION_DOMAIN' => $sessionDomain,
+                // A browser drops a secure cookie received over http, and
+                // nobody could sign in
+                'SESSION_SECURE_COOKIE' => str_starts_with(strtolower($appUrl), 'https://'),
             ]);
-
-            // Update config.jsonc with API base URL
-            $this->updateConfigJsonc($configJsonPath, $request->input('app_url'));
-
-            // Clear config cache
-            Artisan::call('config:clear');
-
-            // Clean up backup
-            if (File::exists($backupPath)) {
-                File::delete($backupPath);
-            }
-            if (File::exists($configJsonBackupPath)) {
-                File::delete($configJsonBackupPath);
-            }
 
             return $this->sendResponse(
                 [
-                    'app_url' => $request->input('app_url'),
-                    'admin_url' => $request->input('admin_url'),
+                    'app_url' => $appUrl,
+                    'admin_url' => $adminUrl,
                     'sanctum_stateful_domains' => $statefulDomains,
                     'session_domain' => $sessionDomain,
                 ],
                 ResponseStatusCode::OK,
                 'Server URLs configured successfully'
             );
-        } catch (\Exception $e) {
-            // Rollback: restore backup
-            if (File::exists($backupPath)) {
-                File::copy($backupPath, $envPath);
-                File::delete($backupPath);
-            }
-            if (File::exists($configJsonBackupPath)) {
-                File::copy($configJsonBackupPath, $configJsonPath);
-                File::delete($configJsonBackupPath);
-            }
-            Artisan::call('config:clear');
+        } catch (\Throwable $e) {
+            $previousConfig === null
+                ? File::delete($configJsonPath)
+                : File::put($configJsonPath, $previousConfig);
 
             return $this->sendResponse(
                 null,
@@ -195,76 +156,41 @@ JSONC;
     }
 
     /**
-     * Extract base domain for session cookie
-     * Examples:
-     * - admin.creopse.test -> .creopse.test
-     * - creopse.test -> .creopse.test
-     * - localhost -> null (no leading dot for localhost)
+     * Domain of the session cookie: none when the site and the panel share a
+     * host, which is what suits any domain name. Otherwise the part they have
+     * in common (admin.example.co.uk and www.example.co.uk -> .example.co.uk).
      */
-    private function extractBaseDomain(string $domain): ?string
+    private function sessionDomain(string $appHost, string $adminHost): ?string
     {
-        // Handle localhost and IP addresses
-        if ($domain === 'localhost' || filter_var($domain, FILTER_VALIDATE_IP)) {
+        if ($appHost === $adminHost || filter_var($appHost, FILTER_VALIDATE_IP) || filter_var($adminHost, FILTER_VALIDATE_IP)) {
             return null;
         }
 
-        // Split domain parts
-        $parts = explode('.', $domain);
+        $common = [];
+        $app = array_reverse(explode('.', $appHost));
 
-        // Need at least 2 parts (domain.tld)
-        if (count($parts) < 2) {
-            return null;
-        }
-
-        // Get last 2 parts (domain.tld) and add leading dot
-        $baseDomain = implode('.', array_slice($parts, -2));
-
-        return '.'.$baseDomain;
-    }
-
-    /**
-     * Update .env file with new values
-     */
-    private function updateEnvironmentFile(string $envPath, array $values): void
-    {
-        $envContent = File::get($envPath);
-
-        foreach ($values as $key => $value) {
-            // Handle null values (remove the line or set empty)
-            if ($value === null) {
-                $pattern = "/^{$key}=.*$/m";
-                $envContent = preg_replace($pattern, "{$key}=", $envContent);
-
-                continue;
+        foreach (array_reverse(explode('.', $adminHost)) as $i => $label) {
+            if (($app[$i] ?? null) !== $label) {
+                break;
             }
 
-            $escapedValue = $this->escapeEnvironmentValue($value);
-            $pattern = "/^{$key}=.*$/m";
-
-            if (preg_match($pattern, $envContent)) {
-                // Update existing value
-                $envContent = preg_replace($pattern, "{$key}={$escapedValue}", $envContent);
-            } else {
-                // Add new line
-                $envContent .= "\n{$key}={$escapedValue}";
-            }
+            array_unshift($common, $label);
         }
 
-        File::put($envPath, $envContent);
+        // Browsers refuse a cookie for "co.uk" or "gouv.bj": two names that
+        // share no more than this are two different sites
+        $isPublicSuffix = count($common) === 2
+            && strlen($common[1]) === 2
+            && in_array($common[0], ['ac', 'asso', 'co', 'com', 'edu', 'go', 'gob', 'gouv', 'gov', 'mil', 'net', 'or', 'org'], true)
+            && ! in_array(implode('.', $common), [$appHost, $adminHost], true);
+
+        return count($common) < 2 || $isPublicSuffix ? null : '.'.implode('.', $common);
     }
 
-    /**
-     * Escape special characters in .env values
-     */
-    private function escapeEnvironmentValue(mixed $value): string
+    private function authority(string $url): string
     {
-        $value = (string) $value;
+        $port = parse_url($url, PHP_URL_PORT);
 
-        // If value contains spaces, #, ; or quotes, wrap it in double quotes
-        if (preg_match('/[\s#;"\']/', $value)) {
-            return '"'.str_replace('"', '\\"', $value).'"';
-        }
-
-        return $value;
+        return parse_url($url, PHP_URL_HOST).($port ? ":{$port}" : '');
     }
 }

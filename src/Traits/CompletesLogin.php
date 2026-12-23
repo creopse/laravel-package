@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Traits;
 
+use Creopse\Creopse\Enums\AccessGuard;
 use Creopse\Creopse\Enums\LoginLogEvent;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
@@ -28,6 +29,14 @@ trait CompletesLogin
      */
     protected function loginOrAskCode(Request $request, User $user, bool $remember = false): JsonResponse
     {
+        // Before any session is opened: the panel used to turn these accounts
+        // away once they were signed in
+        if ($request->input('guard') === AccessGuard::ADMIN->value && ! $user->canOpenAdmin()) {
+            LoginLog::record(LoginLogEvent::LOGIN_REFUSED, $user, $request);
+
+            return $this->sendResponse(null, ResponseStatusCode::FORBIDDEN, 'Not an account of the admin panel', ResponseErrorCode::AUTH_NO_ADMIN_ACCESS);
+        }
+
         if (! LoginCodes::requiredFor($user, $request)) {
             return $this->completeLogin($request, $user, $remember);
         }

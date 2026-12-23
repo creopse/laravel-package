@@ -2,8 +2,27 @@
 
 ## Unreleased
 
+### Added
+
+- **Mail server.** The installer has an optional step to set the mail server (SMTP), and **Settings → E-mails** the same form for those who manage the settings. A test message must leave before anything is saved, and changing it asks for the password of the account. The dashboard reminds it while no e-mail can leave.
+- `GET /api/plugins/active` gives the active plugins to those who manage the content. Before, only those who manage the plugins saw the screens of the plugins in their menu.
+- `ADMIN_URL` in `.env`, when the panel has its own domain: the links of the e-mails use it.
+
+### Check after upgrading
+
+- **Members of the site.** An account that has a profile of the site, or only the role of a member, is refused by the sign-in of the panel before any session is opened.
+- **Usernames** can no longer contain `@`: someone could take the address of another person as a username. Existing ones keep working.
+- **Changing an e-mail address** now sends a link to verify the new address, instead of a link to reset the password.
+- `POST /api/auth/reset-password` answers 422 with `auth/invalid_token` for an expired link, instead of 500.
+- The e-mails to reset a password and to verify an address are now `ResetPasswordLink` and `VerifyEmailLink`. They extend those of Laravel: `ResetPassword::createUrlUsing()` and `toMailUsing()` still apply.
+
 ### Fixed
 
+- The links of the e-mails sent to those who manage the site open the panel, not the site. The site shows a simple page to reset a password or verify an address when it has none of its own.
+- Wrong passwords no longer block "forgot password" from the same address, and guessing the password of one account from many addresses is slowed down.
+- An unreachable mail server no longer tells whether an address has an account.
+- The installer recognises what the database holds: empty, unfinished, a Creopse site (left as it is), or another application (refused). It says why a database cannot be reached, and does not end without an account.
+- Values with `$`, quotes or spaces, such as passwords, are written correctly in `.env`.
 - `creopse:install` no longer ends with an error when the cache is in a database that was never migrated. Everything was already installed at that point.
 
 ## 0.3.0

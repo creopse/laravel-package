@@ -70,6 +70,7 @@ use Creopse\Creopse\Console\Commands\SendNewsletter;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
 use Creopse\Creopse\Console\Commands\Update;
 use Creopse\Creopse\Database\Seeders\DatabaseSeeder;
+use Creopse\Creopse\Helpers\AdminUrl;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Middleware\CaptureSessionMetadata;
 use Creopse\Creopse\Http\Middleware\CompressResponse;
@@ -99,6 +100,8 @@ use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\VideoSetting;
 use Creopse\Creopse\Traits\DetectsLaravelVersion;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Config\Repository;
 use Illuminate\Console\Scheduling\Schedule;
@@ -117,6 +120,7 @@ use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -187,9 +191,31 @@ class CreopseServiceProvider extends ServiceProvider
         }
     }
 
+    /**
+     * The links of the e-mails open the panel for those who manage the site, and
+     * the site for the others. A project can still choose its own addresses in
+     * its AppServiceProvider.
+     */
+    protected function sendLinksToTheirScreen(): void
+    {
+        ResetPassword::$createUrlCallback ??= fn ($user, string $token) => $user instanceof User && $user->hasAdminAccess()
+            ? AdminUrl::to('add-new-password/'.$token).'?'.http_build_query(['email' => $user->getEmailForPasswordReset()])
+            : route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]);
+
+        VerifyEmail::$createUrlCallback ??= function ($user) {
+            $parameters = ['id' => $user->getKey(), 'hash' => sha1($user->getEmailForVerification())];
+            $link = URL::temporarySignedRoute('verification.verify', now()->addMinutes((int) config('auth.verification.expire', 60)), $parameters);
+
+            return $user instanceof User && $user->hasAdminAccess()
+                ? AdminUrl::to("verify-email/{$parameters['id']}/{$parameters['hash']}").'?'.parse_url($link, PHP_URL_QUERY)
+                : $link;
+        };
+    }
+
     public function boot(Router $router)
     {
         $this->applyPackageConfig();
+        $this->sendLinksToTheirScreen();
 
         // Hook into the application's scheduler
         $this->app->booted(function () {

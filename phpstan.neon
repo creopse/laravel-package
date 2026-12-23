@@ -39,3 +39,5 @@ parameters:
             paths:
                 - src/Mail/NewsletterMail.php
                 - src/Http/Controllers/Newsletter/UnsubscribeController.php
+                - src/Http/Controllers/Auth/EmailVerificationController.php
+                - src/Http/Controllers/Auth/PasswordResetController.php

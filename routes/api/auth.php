@@ -26,12 +26,14 @@ Route::prefix('/auth')->group(function () {
     // used to rely solely on the app-wide API rate limit (60-600 req/min per
     // IP, shared with all other traffic), which is far too loose to slow
     // down brute-force/credential-stuffing or registration/reset-email spam.
+    //
+    // Each one counts its own requests (the last word): without it, the routes
+    // share one count per address, and wrong passwords would also block
+    // "forgot password".
     Route::post('/login', LoginController::class)
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,login')
         ->name('login');
 
-    // Each step counts its own attempts (the last word): without it, the routes
-    // share one count per address, and wrong codes would block the sign-in
     Route::post('/login/code', [LoginCodeController::class, 'verify'])
         ->middleware('throttle:10,1,login-code')
         ->name('login.code');
@@ -54,23 +56,23 @@ Route::prefix('/auth')->group(function () {
     });
 
     Route::post('/register', [RegistrationController::class, 'registerUser'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,register')
         ->name('register');
 
     Route::post('/google', [ProviderController::class, 'authWithGoogle'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,google')
         ->name('provider.google');
 
     Route::post('/apple', [ProviderController::class, 'authWithApple'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,apple')
         ->name('provider.apple');
 
     Route::post('/phone', [ProviderController::class, 'authWithPhone'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,phone')
         ->name('provider.phone');
 
     Route::post('/phone/verify', [ProviderController::class, 'verifyPhoneAuth'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,phone-verify')
         ->name('provider.phone.verify');
 
     Route::post('/profile', [RegistrationController::class, 'registerProfile'])
@@ -82,11 +84,11 @@ Route::prefix('/auth')->group(function () {
         ->name('profile.update');
 
     Route::post('/send-password-link', [PasswordResetController::class, 'send'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,password-link')
         ->name('password.send.link');
 
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:5,1,password-reset')
         ->name('password.reset.link');
 
     Route::post('/edit-password', [PasswordResetController::class, 'edit'])
@@ -102,11 +104,11 @@ Route::prefix('/auth')->group(function () {
         ->name('username.edit');
 
     Route::get('/verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])
-        ->middleware(['auth:sanctum', 'throttle:6,1'])
+        ->middleware(['auth:sanctum', 'throttle:6,1,verify-email'])
         ->name('verification.verify.email');
 
     Route::get('/send-verification-email', [EmailVerificationController::class, 'send'])
-        ->middleware(['auth:sanctum', 'throttle:6,1'])
+        ->middleware(['auth:sanctum', 'throttle:6,1,send-verification-email'])
         ->name('verification.send.email');
 
     Route::get('/logout/{guard?}', LogoutController::class)

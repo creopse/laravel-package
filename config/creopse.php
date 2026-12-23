@@ -16,6 +16,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Admin Panel Address
+    |--------------------------------------------------------------------------
+    |
+    | Where the links of the e-mails sent to those who manage the site lead. On
+    | the domain of the site, the base path of the panel is added to it.
+    |
+    | Default: null (the panel is on the domain of the site)
+    |
+    */
+    'admin_url' => env('ADMIN_URL'),
+
+    /*
+    |--------------------------------------------------------------------------
     | User Model
     |--------------------------------------------------------------------------
     |

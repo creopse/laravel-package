@@ -3,6 +3,7 @@
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Http\Controllers\AppInformationController;
 use Creopse\Creopse\Http\Controllers\Settings\AppSettingController;
+use Creopse\Creopse\Http\Controllers\Settings\MailSettingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,6 +28,14 @@ Route::prefix('/app-information')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('/mail-settings')
+        ->middleware('permission:'.PermissionList::MANAGE_APP_SETTINGS->value)
+        ->group(function () {
+            Route::get('/', [MailSettingController::class, 'show'])->name('mail-settings.show');
+            Route::put('/', [MailSettingController::class, 'update'])->middleware('throttle:10,1,mail-settings')->name('mail-settings.update');
+            Route::post('/test', [MailSettingController::class, 'test'])->middleware('throttle:10,1,mail-test')->name('mail-settings.test');
+        });
+
     Route::prefix('/app-settings')->group(function () {
         // App Settings
         Route::get('/', [AppSettingController::class, 'index'])->name('app-settings.index');

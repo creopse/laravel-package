@@ -20,6 +20,18 @@ enum ResponseErrorCode: string
 
     // INSTALLATION ERROR CODES
     case INSTALLATION_ALREADY_COMPLETED = 'installation/already_completed';
+    case INSTALLATION_NO_ACCOUNT = 'installation/no_account';
+
+    // DATABASE ERROR CODES
+    case DATABASE_ACCESS_DENIED = 'database/access_denied';
+    case DATABASE_UNREACHABLE = 'database/unreachable';
+    case DATABASE_NOT_ALLOWED = 'database/not_allowed';
+    case DATABASE_NOT_EMPTY = 'database/not_empty';
+
+    // MAIL ERROR CODES
+    case MAIL_ACCESS_DENIED = 'mail/access_denied';
+    case MAIL_UNREACHABLE = 'mail/unreachable';
+    case MAIL_REFUSED = 'mail/refused';
 
     // AUTH ERROR CODES
     case AUTH_LOGIN_FAILED = 'auth/login_failed';
@@ -29,6 +41,7 @@ enum ResponseErrorCode: string
     case AUTH_MISSING_DATA = 'auth/missing_data';
     case AUTH_WRONG_PASSWORD = 'auth/wrong_password';
     case AUTH_INVALID_CREDENTIALS = 'auth/invalid_credentials';
+    case AUTH_NO_ADMIN_ACCESS = 'auth/no_admin_access';
     case AUTH_USER_DISABLED = 'auth/user_disabled';
     case AUTH_USER_NOT_FOUND = 'auth/user_not_found';
     case AUTH_PROFILE_TYPE_NOT_FOUND = 'auth/profile_type_not_found';

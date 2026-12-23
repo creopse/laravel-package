@@ -5,10 +5,12 @@ namespace Creopse\Creopse\Http\Controllers\Auth;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Events\Auth\EmailVerifiedEvent;
+use Creopse\Creopse\Helpers\SitePages;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Resources\UserResource;
 use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\User;
+use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -97,14 +99,18 @@ class EmailVerificationController extends Controller
      * @param  Request  $request  The HTTP request object.
      * @param  int  $id  The ID of the user to verify.
      * @param  string  $hash  The hash to verify the email.
-     * @return RedirectResponse|Response The response indicating the verification status.
+     * @return RedirectResponse|Response|View The response indicating the verification status.
      */
-    public function verifyManually(Request $request, int $id, string $hash): RedirectResponse|Response
+    public function verifyManually(Request $request, int $id, string $hash): RedirectResponse|Response|View
     {
         // If data not provided redirect to home
         if ($id > 0 && $hash) {
 
             $user = User::find($id);
+
+            if ($user && ! SitePages::has('auth/VerifyEmail')) {
+                return $this->plainPage($user, $hash);
+            }
 
             if ($user) {
                 $appNameItem = AppInformation::where('key', 'name')->first();
@@ -141,5 +147,29 @@ class EmailVerificationController extends Controller
         }
 
         return redirect()->intended();
+    }
+
+    /**
+     * For the sites that have no page of their own to say it
+     */
+    private function plainPage(User $user, string $hash): View
+    {
+        $alreadyVerified = $user->hasVerifiedEmail();
+        $verified = $alreadyVerified;
+
+        if (! $verified && hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            $verified = $user->markEmailAsVerified();
+
+            event(new EmailVerifiedEvent($user->id));
+        }
+
+        return view('creopse::account.verify-email', [
+            'title' => __($verified
+                ? ($alreadyVerified ? 'creopse::auth.email_already_verified' : 'creopse::auth.email_verified_successfully')
+                : 'creopse::auth.email_not_verified'),
+            'text' => __($verified
+                ? ($alreadyVerified ? 'creopse::auth.email_already_verified_text' : 'creopse::auth.email_verified_successfully_text')
+                : 'creopse::auth.email_not_verified_text'),
+        ]);
     }
 }

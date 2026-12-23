@@ -94,14 +94,16 @@ Route::get('/editor-page/s/{slug}', [DynamicPageController::class, 'getEditorPag
 // The link in the verification email is signed. Without checking it, the
 // id and sha1(email) in the URL were enough to verify any address - one
 // the caller doesn't own included.
+// Open to whoever is signed in too: most people click it right after they
+// signed up, and the "guest" middleware sent them home with nothing verified.
 Route::get('/verify-email/{id}/{hash}', [EmailVerificationController::class, 'verifyManually'])
-    ->middleware(['guest', 'signed'])->name('verification.verify');
+    ->middleware('signed')->name('verification.verify');
 
 Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])
-    ->middleware('guest')->name('password.reset');
+    ->name('password.reset');
 
 Route::post('/reset-password', [PasswordResetController::class, 'submitResetForm'])
-    ->middleware('guest')->name('password.update');
+    ->middleware('throttle:5,1,password-reset-form')->name('password.update');
 
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])
     ->withoutMiddleware($creopseRouteExcludedMiddleware)->name('sitemap');

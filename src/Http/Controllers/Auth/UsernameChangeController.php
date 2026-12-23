@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Http\Controllers\Auth;
 
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Helpers\UsernameRule;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ class UsernameChangeController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'username' => ['required', 'unique:users'],
+            'username' => ['required', ...UsernameRule::rules()],
         ]);
 
         // If data not valid return error
