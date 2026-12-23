@@ -6,6 +6,8 @@ use Creopse\Creopse\Database\Factories\UserFactory;
 use Creopse\Creopse\Enums\AccessGuard;
 use Creopse\Creopse\Enums\ProfileType;
 use Creopse\Creopse\Enums\UserRole;
+use Creopse\Creopse\Notifications\ResetPasswordLink;
+use Creopse\Creopse\Notifications\VerifyEmailLink;
 use Illuminate\Auth\Passwords\CanResetPassword as CanResetPasswordTrait;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\CanResetPassword;
@@ -132,6 +134,16 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
         return $this->preferences['locale'] ?? App::currentLocale();
     }
 
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ResetPasswordLink($token));
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailLink);
+    }
+
     /**
      * Get the profile associated with the user.
      */
@@ -170,12 +182,37 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
      */
     public function hasAdminAccess(): bool
     {
+        if ($this->managesSite()) {
+            return true;
+        }
+
+        // A site has its own model of this account, and roles are saved for one
+        // of the two models only
+        return static::class !== self::class && ((new self)->newQuery()->find($this->getKey())?->managesSite() ?? false);
+    }
+
+    private function managesSite(): bool
+    {
         return $this->profile_type === ProfileType::ADMIN->value
             || $this->getAllPermissions()
                 ->where('guard_name', AccessGuard::ADMIN->value)
                 ->pluck('name')
                 ->diff(UserRole::USER->defaultPermissions())
                 ->isNotEmpty();
+    }
+
+    /**
+     * Whether the account may sign in to the admin panel. One that has no
+     * profile yet may: it is asked for it there, unless it is known to be the
+     * one of a visitor of the site.
+     */
+    public function canOpenAdmin(): bool
+    {
+        if ($this->profile_type) {
+            return $this->profile_type === ProfileType::ADMIN->value;
+        }
+
+        return $this->hasAdminAccess() || $this->roles->isEmpty();
     }
 
     /**

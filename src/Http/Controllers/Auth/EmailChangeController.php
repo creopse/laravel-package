@@ -13,9 +13,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
+use Throwable;
 
 class EmailChangeController extends Controller
 {
@@ -42,9 +43,8 @@ class EmailChangeController extends Controller
 
         $user = Auth::user();
 
-        // Changing the email address also sends a password reset link to the
-        // new one, so a stolen session alone used to be enough to take the
-        // account over. The current password is now required, like for a
+        // Whoever holds the address can reset the password, so a stolen session
+        // alone used to be enough to take the account over. The current password is now required, like for a
         // password change.
         if (! Hash::check($request->current_password, $user->password)) {
             return $this->sendResponse(
@@ -63,27 +63,31 @@ class EmailChangeController extends Controller
 
         LoginLog::record(LoginLogEvent::EMAIL_CHANGED, User::find($user->id), $request);
 
-        Mail::to($user)->queue(new CommonMail(
-            [
-                'title' => __('creopse::auth.email_change'),
-                'message' => __('creopse::auth.email_changed_successfully'),
-            ],
-        ));
-
-        // The previous address is told too, so an unexpected change doesn't
-        // go unnoticed.
-        if ($previousEmail) {
-            Mail::to($previousEmail)->queue(new CommonMail(
+        try {
+            Mail::to($user)->queue(new CommonMail(
                 [
                     'title' => __('creopse::auth.email_change'),
-                    'message' => __('creopse::auth.email_changed_notice', ['email' => $request->email]),
+                    'message' => __('creopse::auth.email_changed_successfully'),
                 ],
             ));
-        }
 
-        Password::sendResetLink(
-            $request->only('email')
-        );
+            // The previous address is told too, so an unexpected change doesn't
+            // go unnoticed.
+            if ($previousEmail) {
+                Mail::to($previousEmail)->queue(new CommonMail(
+                    [
+                        'title' => __('creopse::auth.email_change'),
+                        'message' => __('creopse::auth.email_changed_notice', ['email' => $request->email]),
+                    ],
+                ));
+            }
+
+            $user->sendEmailVerificationNotification();
+
+        } catch (Throwable $e) {
+            // The address is changed: an unreachable mail server must not say otherwise
+            Log::error('Could not send the e-mails of an address change: '.$e->getMessage());
+        }
 
         return $this->sendResponse(
             null,

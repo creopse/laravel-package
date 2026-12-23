@@ -6,23 +6,27 @@ use Creopse\Creopse\Enums\LoginLogEvent;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Helpers\PasswordPolicy;
+use Creopse\Creopse\Helpers\SitePages;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Sanctum\PersonalAccessToken;
+use Throwable;
 
 class PasswordResetController extends Controller
 {
@@ -49,9 +53,14 @@ class PasswordResetController extends Controller
         // We will send the password reset link to this user. Once we have attempted
         // to send the link, we will examine the response then see the message we
         // need to show to the user. Finally, we'll send out a proper response.
-        Password::sendResetLink(
-            $request->only('email')
-        );
+        try {
+            Password::sendResetLink(
+                $request->only('email')
+            );
+        } catch (Throwable $e) {
+            // An error here would tell that the address has an account
+            Log::error('Could not send the password reset link: '.$e->getMessage());
+        }
 
         // The same answer whatever happened: a distinct "we can't find a
         // user with that email address" error used to tell anyone which
@@ -110,8 +119,10 @@ class PasswordResetController extends Controller
         if ($status != Password::PASSWORD_RESET) {
             return $this->sendResponse(
                 null,
-                ResponseStatusCode::INTERNAL_SERVER_ERROR,
-                __($status)
+                ResponseStatusCode::UNPROCESSABLE_ENTITY,
+                // The same answer for an unknown address and a wrong link
+                __(Password::INVALID_TOKEN),
+                ResponseErrorCode::AUTH_INVALID_TOKEN
             );
         }
 
@@ -180,10 +191,18 @@ class PasswordResetController extends Controller
      *
      * @param  Request  $request  The HTTP request object.
      * @param  mixed  $token  The token for password reset. Defaults to null.
-     * @return Response The rendered reset password form.
+     * @return Response|View The rendered reset password form.
      */
-    public function showResetForm(Request $request, $token = null): Response
+    public function showResetForm(Request $request, $token = null): Response|View
     {
+        if (! SitePages::has('auth/AddNewPassword')) {
+            return view('creopse::account.reset-password', [
+                'token' => $token,
+                'email' => $request->query('email'),
+                'done' => false,
+            ]);
+        }
+
         $appNameItem = AppInformation::where('key', 'name')->first();
         $appName = $appNameItem ? $appNameItem->value : config('app.name');
 
@@ -201,7 +220,7 @@ class PasswordResetController extends Controller
     /**
      * Handle an incoming password reset request submission.
      */
-    public function submitResetForm(Request $request): RedirectResponse
+    public function submitResetForm(Request $request): RedirectResponse|View
     {
         $request->validate([
             'token' => 'required',
@@ -228,6 +247,10 @@ class PasswordResetController extends Controller
                 event(new PasswordReset($user));
             }
         );
+
+        if ($status === Password::PASSWORD_RESET && ! SitePages::has('auth/AddNewPassword')) {
+            return view('creopse::account.reset-password', ['done' => true]);
+        }
 
         return $status === Password::PASSWORD_RESET
             ? redirect()->route('home.index')->with('status', __($status))

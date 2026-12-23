@@ -129,7 +129,7 @@ it('asks nothing to the members of the site', function () {
     $user = manager(UserRole::USER->value);
 
     expect($user->hasAdminAccess())->toBeFalse();
-    signIn($this)->assertOk();
+    signIn($this, ['guard' => 'web'])->assertOk();
     Notification::assertNothingSent();
     expect(LoginLog::count())->toBe(0);
 });

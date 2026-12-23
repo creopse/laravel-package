@@ -13,6 +13,9 @@ return [
     'email_verification' => 'Vérification d\'email',
     'email_verified_successfully' => 'Email vérifié avec succès',
     'email_verified_successfully_text' => 'Votre adresse email a été vérifiée avec succès. Vous pouvez maintenant accéder à toutes les fonctionnalités.',
+    'back_to_site' => 'Retour au site',
+    'email_not_verified' => 'Email non vérifié',
+    'email_not_verified_text' => 'Ce lien n\'est plus celui de votre adresse. Demandez-en un nouveau depuis votre compte.',
     'failed' => 'Ces identifiants ne correspondent pas à nos enregistrements.',
     'login_code' => [
         'subject' => 'Votre code de connexion à :name',
@@ -20,8 +23,10 @@ return [
         'validity' => 'Il est valable :minutes minutes et ne sert qu\'une fois.',
         'warning' => 'Si vous n\'essayez pas de vous connecter, quelqu\'un connaît votre mot de passe : changez-le, et ne donnez ce code à personne.',
     ],
+    'new_password' => 'Nouveau mot de passe',
     'password' => 'Le mot de passe est incorrect',
     'password_reset' => 'Réinitialisation du mot de passe',
+    'password_reset_done' => 'Votre mot de passe est modifié. Vous pouvez vous connecter.',
     'reset_password' => 'Réinitialiser le mot de passe',
     'throttle' => 'Tentatives de connexion trop nombreuses. Veuillez essayer de nouveau dans :seconds secondes.',
 ];

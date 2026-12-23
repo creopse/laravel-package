@@ -3,6 +3,7 @@
 namespace Creopse\Creopse\Notifications;
 
 use Creopse\Creopse\Enums\NotificationSource;
+use Creopse\Creopse\Helpers\AdminUrl;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Models\ContentModel;
 use Illuminate\Bus\Queueable;
@@ -62,7 +63,7 @@ class UserEntryContent extends Notification
             ->subject($data['title'])
             ->line($data['title'])
             ->line($data['content'])
-            ->action(__('creopse::notifications.user_entry_content.action'), env('ADMIN_URL').'/content-management');
+            ->action(__('creopse::notifications.user_entry_content.action'), AdminUrl::to('content-management'));
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Creopse\Creopse\Http\Requests\Auth;
 
 use Creopse\Creopse\Helpers\PasswordPolicy;
+use Creopse\Creopse\Helpers\UsernameRule;
 use Creopse\Creopse\Traits\RequestValidationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,7 +28,7 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'username' => ['sometimes', 'unique:users'],
+            'username' => ['sometimes', ...UsernameRule::rules()],
             'lastname' => ['required'],
             'firstname' => ['required'],
             // The trailing regex is a compensating control for CVE-2026-48019

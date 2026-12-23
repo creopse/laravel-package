@@ -13,6 +13,7 @@ use Creopse\Creopse\Events\Auth\UserRegisteredEvent;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Helpers\PasswordPolicy;
 use Creopse\Creopse\Helpers\UsernameGenerator;
+use Creopse\Creopse\Helpers\UsernameRule;
 use Creopse\Creopse\Http\Resources\UserResource;
 use Creopse\Creopse\Mail\CommonMail;
 use Creopse\Creopse\Models\AdminProfile;
@@ -98,7 +99,7 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'username' => 'sometimes|unique:users',
+            'username' => ['sometimes', ...UsernameRule::rules()],
             'lastname' => 'required',
             'firstname' => 'required',
             'email' => 'required|email|unique:users',
@@ -181,7 +182,7 @@ class UserController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'users' => 'required|array',
-            'users.*.username' => 'sometimes|unique:users',
+            'users.*.username' => ['sometimes', 'string', 'max:255', 'not_regex:/@/', 'unique:users,username'],
             'users.*.lastname' => 'required',
             'users.*.firstname' => 'required',
             'users.*.email' => [
@@ -354,6 +355,10 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user)
     {
+        if ($request->filled('username') && $request->input('username') !== $user->username) {
+            $request->validate(['username' => UsernameRule::rules()]);
+        }
+
         $user->update($request->except(['roles', 'send_credentials_email', 'account_status', 'password']));
 
         if ($request->has('account_status')) {

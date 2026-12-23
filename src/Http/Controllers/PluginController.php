@@ -3,18 +3,57 @@
 namespace Creopse\Creopse\Http\Controllers;
 
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Models\User;
 use Creopse\Creopse\PluginManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PluginController extends Controller
 {
+    // What the panel reads to load a plugin
+    private const PANEL_FIELDS = [
+        'id', 'name', 'description', 'version', 'entry', 'pages', 'navIcon', 'indexPageName',
+        'dashboard', 'settings', 'mode', 'development', 'active', 'hasBackend', 'hasFrontend',
+    ];
+
     public function __construct(protected PluginManager $manager) {}
 
     /**
      * List all installed plugins using backend plugin.json metadata.
      */
     public function index(): JsonResponse
+    {
+        return $this->sendResponse($this->installed());
+    }
+
+    /**
+     * The active plugins with a part in the panel, for any account of the panel
+     */
+    public function active(Request $request): JsonResponse
+    {
+        $user = User::find($request->user()->getAuthIdentifier());
+
+        if (! $user?->hasAdminAccess()) {
+            return $this->sendResponse([]);
+        }
+
+        return $this->sendResponse(
+            collect($this->installed())
+                ->filter(fn (array $plugin) => $plugin['active'] && $plugin['hasFrontend'])
+                ->map(fn (array $plugin) => array_filter(
+                    $plugin,
+                    fn (string $field) => in_array(Str::camel($field), self::PANEL_FIELDS, true),
+                    ARRAY_FILTER_USE_KEY
+                ))
+                ->values()
+        );
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function installed(): array
     {
         $backendPath = storage_path('plugins');
 
@@ -49,7 +88,7 @@ class PluginController extends Controller
             $pluginsData[] = $data;
         }
 
-        return $this->sendResponse($pluginsData);
+        return $pluginsData;
     }
 
     /**

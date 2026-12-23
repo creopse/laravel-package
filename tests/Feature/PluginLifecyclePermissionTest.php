@@ -9,6 +9,7 @@
 
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Models\User;
+use Illuminate\Support\Facades\File;
 use Laravel\Sanctum\Sanctum;
 
 it('refuses every plugin route to a guest', function (string $method, string $url) {
@@ -50,4 +51,36 @@ it('lets a caller with manage-plugins through the permission gate', function () 
     // No file attached: validation runs (past the permission gate) and fails.
     $this->postJson('/api/plugins/install')->assertStatus(422);
     $this->putJson('/api/plugins/does-not-exist/update')->assertStatus(422);
+});
+
+it('gives the active plugins to those who manage the content, without the rest', function () {
+    $manifest = fn (string $id) => json_encode(['id' => $id, 'name' => $id, 'description' => '', 'version' => '1.0.0', 'entry' => 'remoteEntry.js', 'author' => 'Someone', 'secret_note' => 'x']);
+
+    foreach (['shown', 'stopped'] as $id) {
+        File::ensureDirectoryExists(storage_path("plugins/$id"));
+        File::ensureDirectoryExists(public_path("creopse/plugins/$id"));
+        File::put(storage_path("plugins/$id/plugin.json"), $manifest($id));
+    }
+
+    File::put(storage_path('plugins/.active.json'), json_encode(['shown' => true, 'stopped' => false]));
+
+    try {
+        $this->getJson('/api/plugins/active')->assertUnauthorized();
+
+        Sanctum::actingAs(User::factory()->create(), ['*']);
+        $this->getJson('/api/plugins/active')->assertOk()->assertJsonCount(0, 'data');
+
+        $editor = User::factory()->create();
+        $editor->givePermissionTo(PermissionList::MANAGE_CONTENT->value);
+        Sanctum::actingAs($editor, ['*']);
+        $this->getJson('/api/plugins/active')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', 'shown')->assertJsonPath('data.0.hasFrontend', true)
+            ->assertJsonMissingPath('data.0.secretNote');
+    } finally {
+        foreach (['shown', 'stopped'] as $id) {
+            File::deleteDirectory(storage_path("plugins/$id"));
+            File::deleteDirectory(public_path("creopse/plugins/$id"));
+        }
+        File::delete(storage_path('plugins/.active.json'));
+    }
 });
