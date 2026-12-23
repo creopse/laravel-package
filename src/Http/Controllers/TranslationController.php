@@ -3,6 +3,10 @@
 namespace Creopse\Creopse\Http\Controllers;
 
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Exceptions\TranslationException;
+use Creopse\Creopse\Services\Translator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 
@@ -97,5 +101,22 @@ class TranslationController extends Controller
         }
 
         return $this->sendResponse($translations);
+    }
+
+    /**
+     * Translate a text of the site
+     */
+    public function translate(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'text' => ['required', 'string', 'max:100000'],
+            'target' => ['required', 'string', 'regex:/^[a-zA-Z]{2,3}(-[a-zA-Z]{2,4})?$/'],
+        ]);
+
+        try {
+            return $this->sendResponse(['text' => Translator::translate($data['text'], $data['target'])]);
+        } catch (TranslationException $e) {
+            return $this->sendResponse(null, ResponseStatusCode::SERVICE_UNAVAILABLE, 'Text not translated', $e->reason);
+        }
     }
 }

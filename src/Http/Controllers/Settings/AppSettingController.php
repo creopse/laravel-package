@@ -3,11 +3,14 @@
 namespace Creopse\Creopse\Http\Controllers\Settings;
 
 use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\AppSetting;
+use Creopse\Creopse\Services\AppSettingRules;
 use Creopse\Creopse\Services\Backups\Backups;
 use Creopse\Creopse\Services\LoginCodes;
+use Creopse\Creopse\Services\Translator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -24,9 +27,9 @@ class AppSettingController extends Controller
     private const PUBLIC_KEYS = ['basePath', 'adminProfileTypeLabel', 'displayAdminProfileType', 'allowAdminRegistration', 'allowSiteRegistration'];
 
     /**
-     * Permissions whose screens use the translation API keys.
+     * Permissions whose screens translate texts.
      */
-    private const TRANSLATION_KEY_PERMISSIONS = [
+    public const TRANSLATION_PERMISSIONS = [
         PermissionList::MANAGE_APP_SETTINGS->value,
         PermissionList::MANAGE_CONTENT->value,
         PermissionList::MANAGE_NEWS->value,
@@ -36,15 +39,22 @@ class AppSettingController extends Controller
 
     public function index()
     {
-        // The translation API keys are used client-side by the admin's
-        // multilingual inputs, which only content, news and settings
-        // editors see. Any other account - including one self-registered
-        // from a public template - used to get them too.
-        if (Auth::user()->canAny(self::TRANSLATION_KEY_PERMISSIONS)) {
-            return $this->sendResponse(AppSetting::all());
+        $user = Auth::user();
+
+        // Only those who set the translation API keys get them. The others
+        // are told that texts can be translated: the server does it.
+        $settings = $user->can(PermissionList::MANAGE_APP_SETTINGS->value)
+            ? AppSetting::all()
+            : AppSetting::where('key', 'not like', 'translation.%')->get();
+
+        if ($user->canAny(self::TRANSLATION_PERMISSIONS)) {
+            $settings->push(new AppSetting([
+                'key' => 'translation.available',
+                'value' => Translator::isConfigured() ? '1' : '0',
+            ]));
         }
 
-        return $this->sendResponse(AppSetting::where('key', 'not like', 'translation.%')->get());
+        return $this->sendResponse($settings);
     }
 
     public function publicIndex()
@@ -59,18 +69,29 @@ class AppSettingController extends Controller
 
     public function update(Request $request)
     {
-        foreach ($request->all() as $key => $value) {
-            // Changed by TwoFactorController only, which asks for a proof
-            if (Str::camel($key) === LoginCodes::SETTING) {
-                continue;
-            }
+        $settings = collect($request->all())
+            ->mapWithKeys(fn ($value, $key) => [Str::camel((string) $key) => $value])
+            ->except([
+                // Changed by TwoFactorController only, which asks for a proof
+                LoginCodes::SETTING,
+                // Need the permission of the backups
+                ...Backups::SETTINGS,
+                // Told by the server
+                'translation.available',
+            ])
+            ->all();
 
-            // Need the permission of the backups
-            if (in_array(Str::camel($key), Backups::SETTINGS, true)) {
-                continue;
-            }
+        if ($errors = AppSettingRules::errors($settings)) {
+            return $this->sendResponse(
+                $errors,
+                ResponseStatusCode::UNPROCESSABLE_ENTITY,
+                'Settings validation failed',
+                ResponseErrorCode::FORM_INVALID_DATA
+            );
+        }
 
-            AppSetting::updateOrCreate(['key' => Str::camel($key)], ['value' => $value]);
+        foreach ($settings as $key => $value) {
+            AppSetting::updateOrCreate(['key' => $key], ['value' => is_bool($value) ? (string) (int) $value : $value]);
         }
 
         return $this->sendResponse(

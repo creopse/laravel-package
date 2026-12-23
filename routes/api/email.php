@@ -1,6 +1,7 @@
 <?php
 
 use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Http\Controllers\BugReportController;
 use Creopse\Creopse\Http\Controllers\EmailController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,4 +20,10 @@ Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_CONTENT-
         // Send email
         Route::post('/', [EmailController::class, 'send'])->name('send');
     });
+});
+
+// Always to the address of the configuration
+Route::middleware(['auth:sanctum', 'permission:'.PermissionList::VIEW_ABOUT->value])->prefix('/bug-reports')->group(function () {
+    Route::get('/', [BugReportController::class, 'show'])->name('bug-reports.show');
+    Route::post('/', [BugReportController::class, 'send'])->middleware('throttle:5,10,bug-reports')->name('bug-reports.send');
 });
