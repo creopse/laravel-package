@@ -2,7 +2,9 @@
 
 namespace Creopse\Creopse\Http\Controllers;
 
+use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Exceptions\PluginException;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\PluginManager;
 use Illuminate\Http\JsonResponse;
@@ -123,16 +125,12 @@ class PluginController extends Controller
     {
         $request->validate(['plugin' => 'required|file|mimes:zip']);
 
-        $tmpPath = storage_path('tmp/plugin_'.uniqid());
+        [$tmpPath, $manifest] = $this->extract($request);
 
-        $archive = new \ZipArchive;
-        if ($archive->open($request->file('plugin')->getPathname()) !== true) {
-            return $this->sendResponse('Invalid ZIP.', ResponseStatusCode::UNPROCESSABLE_ENTITY);
+        if (! $manifest) {
+            return $this->refuseArchive();
         }
-        $archive->extractTo($tmpPath);
-        $archive->close();
 
-        $manifest = $this->manager->readManifest($tmpPath);
         $pluginId = $this->sanitizeId($manifest['id']);
 
         if (is_dir(storage_path("plugins/$pluginId"))) {
@@ -166,19 +164,27 @@ class PluginController extends Controller
         // Run migrations
         $migrationsPath = storage_path("plugins/$pluginId/database/migrations");
 
-        if (is_dir($migrationsPath)) {
-            try {
+        try {
+            if (is_dir($migrationsPath)) {
                 $this->runPluginMigrations($migrationsPath);
-            } catch (\Throwable $e) {
-                \File::deleteDirectory(storage_path("plugins/$pluginId"));
-                \File::deleteDirectory(public_path("creopse/plugins/$pluginId"));
-
-                return $this->sendResponse('Migration failed: '.$e->getMessage(), ResponseStatusCode::INTERNAL_SERVER_ERROR);
             }
-        }
 
-        // $this->activate($pluginId);
-        $this->manager->loadFromPath(storage_path("plugins/$pluginId"));
+            // $this->activate($pluginId);
+            $this->manager->loadFromPath(storage_path("plugins/$pluginId"));
+        } catch (\Throwable $e) {
+            report($e);
+
+            if (is_dir($migrationsPath)) {
+                $this->rollbackPluginMigrations($migrationsPath);
+            }
+
+            \File::deleteDirectory(storage_path("plugins/$pluginId"));
+            \File::deleteDirectory(public_path("creopse/plugins/$pluginId"));
+
+            return $e instanceof PluginException
+                ? $this->refuseArchive($e->getMessage())
+                : $this->sendResponse('Migration failed: '.$e->getMessage(), ResponseStatusCode::INTERNAL_SERVER_ERROR);
+        }
 
         return $this->sendResponse([
             'status' => 'installed',
@@ -196,16 +202,27 @@ class PluginController extends Controller
         $request->validate(['plugin' => 'required|file|mimes:zip']);
 
         $pluginId = $this->sanitizeId($pluginId);
-        $tmpPath = storage_path('tmp/plugin_'.uniqid());
 
-        $archive = new \ZipArchive;
-        if ($archive->open($request->file('plugin')->getPathname()) !== true) {
-            return $this->sendResponse('Invalid ZIP.', ResponseStatusCode::UNPROCESSABLE_ENTITY);
+        if (! is_dir(storage_path("plugins/$pluginId"))) {
+            return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
-        $archive->extractTo($tmpPath);
-        $archive->close();
 
-        $manifest = $this->manager->readManifest($tmpPath);
+        [$tmpPath, $manifest] = $this->extract($request);
+
+        if (! $manifest) {
+            return $this->refuseArchive();
+        }
+
+        if ($this->sanitizeId($manifest['id']) !== $pluginId) {
+            \File::deleteDirectory($tmpPath);
+
+            return $this->sendResponse(
+                ['id' => $manifest['id']],
+                ResponseStatusCode::UNPROCESSABLE_ENTITY,
+                'The archive is the one of another plugin',
+                ResponseErrorCode::PLUGIN_OTHER,
+            );
+        }
 
         $backendSrc = "$tmpPath/backend";
         $backendDest = storage_path("plugins/$pluginId");
@@ -245,23 +262,29 @@ class PluginController extends Controller
         // Run migrations — restore backup on failure
         $migrationsPath = storage_path("plugins/$pluginId/database/migrations");
 
-        if (is_dir($migrationsPath)) {
-            try {
+        try {
+            if (is_dir($migrationsPath)) {
                 $this->runPluginMigrations($migrationsPath);
-            } catch (\Throwable $e) {
-                \File::deleteDirectory($backendDest);
-                \File::deleteDirectory($frontendDest);
-                if (is_dir($backendBackup)) {
-                    \File::moveDirectory($backendBackup, $backendDest);
-                }
-                if (is_dir($frontendBackup)) {
-                    \File::moveDirectory($frontendBackup, $frontendDest);
-                }
-                \File::deleteDirectory($backendBackup);
-                \File::deleteDirectory($frontendBackup);
-
-                return $this->sendResponse('Migration failed: '.$e->getMessage(), ResponseStatusCode::INTERNAL_SERVER_ERROR);
             }
+
+            $this->manager->loadFromPath(storage_path("plugins/$pluginId"));
+        } catch (\Throwable $e) {
+            report($e);
+
+            \File::deleteDirectory($backendDest);
+            \File::deleteDirectory($frontendDest);
+            if (is_dir($backendBackup)) {
+                \File::moveDirectory($backendBackup, $backendDest);
+            }
+            if (is_dir($frontendBackup)) {
+                \File::moveDirectory($frontendBackup, $frontendDest);
+            }
+            \File::deleteDirectory($backendBackup);
+            \File::deleteDirectory($frontendBackup);
+
+            return $e instanceof PluginException
+                ? $this->refuseArchive($e->getMessage())
+                : $this->sendResponse('Migration failed: '.$e->getMessage(), ResponseStatusCode::INTERNAL_SERVER_ERROR);
         }
 
         // Clean up backups after successful update
@@ -269,7 +292,6 @@ class PluginController extends Controller
         \File::deleteDirectory($frontendBackup);
 
         $this->activate($pluginId);
-        $this->manager->loadFromPath(storage_path("plugins/$pluginId"));
 
         return $this->sendResponse([
             'status' => 'updated',
@@ -352,6 +374,41 @@ class PluginController extends Controller
         return $this->sendResponse(['status' => 'disabled', 'id' => $pluginId]);
     }
 
+    /**
+     * @return array{0: string, 1: ?array<string, mixed>} the folder, and no manifest when the archive is not a plugin
+     */
+    private function extract(Request $request): array
+    {
+        $path = storage_path('tmp/plugin_'.uniqid());
+        $archive = new \ZipArchive;
+
+        if ($archive->open($request->file('plugin')->getPathname()) !== true) {
+            return [$path, null];
+        }
+
+        $archive->extractTo($path);
+        $archive->close();
+
+        try {
+            $manifest = $this->manager->readManifest($path);
+
+            if ($this->sanitizeId($manifest['id']) !== '' && is_dir("$path/backend")) {
+                return [$path, $manifest];
+            }
+        } catch (PluginException) {
+            // Said by the answer
+        }
+
+        \File::deleteDirectory($path);
+
+        return [$path, null];
+    }
+
+    private function refuseArchive(string $message = 'The archive is not a plugin'): JsonResponse
+    {
+        return $this->sendResponse(null, ResponseStatusCode::UNPROCESSABLE_ENTITY, $message, ResponseErrorCode::PLUGIN_INVALID);
+    }
+
     // -------------------------------------------------------------------------
     // Dev manifest helpers
     // -------------------------------------------------------------------------
@@ -402,34 +459,17 @@ class PluginController extends Controller
         ]);
     }
 
+    /**
+     * Undo every migration of the plugin that ran, and only these. `migrate:rollback`
+     * looks at the last ones of the whole site: it left the tables of a plugin
+     * as soon as something else had been installed after it.
+     */
     protected function rollbackPluginMigrations(string $migrationsPath): void
     {
-        $relativePath = $this->relativeMigrationsPath($migrationsPath);
+        $migrator = app('migrator');
 
-        // Find all migration files belonging to this plugin
-        $migrationFiles = array_map(
-            fn ($f) => pathinfo($f, PATHINFO_FILENAME),
-            glob($migrationsPath.'/*.php') ?: []
-        );
-
-        if (empty($migrationFiles)) {
-            return;
-        }
-
-        // Find all distinct batches for these migrations, ordered desc
-        $batches = \DB::table('migrations')
-            ->whereIn('migration', $migrationFiles)
-            ->orderByDesc('batch')
-            ->pluck('batch')
-            ->unique()
-            ->values();
-
-        foreach ($batches as $batch) {
-            \Artisan::call('migrate:rollback', [
-                '--path' => $relativePath,
-                '--step' => 1,
-                '--force' => true,
-            ]);
+        if ($migrator->repositoryExists()) {
+            $migrator->reset([$migrationsPath]);
         }
     }
 

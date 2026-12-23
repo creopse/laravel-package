@@ -373,6 +373,22 @@ class UserController extends Controller
         // grant itself super-admin or activate its own pending account.
         // Only plain profile fields are self-editable; email, username and
         // password have their own /auth endpoints with their own checks.
+        $validator = Validator::make($request->only(self::SELF_EDITABLE_FIELDS), [
+            'lastname' => ['sometimes', 'required', 'string', 'max:255'],
+            'firstname' => ['sometimes', 'required', 'string', 'max:255'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendResponse(
+                $validator->errors(),
+                ResponseStatusCode::UNPROCESSABLE_ENTITY,
+                'Validation failed',
+                ResponseErrorCode::FORM_INVALID_DATA,
+            );
+        }
+
         $user->update($request->only(self::SELF_EDITABLE_FIELDS));
 
         return $this->sendResponse(

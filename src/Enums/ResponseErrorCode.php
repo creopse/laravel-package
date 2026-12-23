@@ -64,4 +64,8 @@ enum ResponseErrorCode: string
     case ACCESS_PROTECTED = 'access/protected';
     case ACCESS_OWN_ACCOUNT = 'access/own_account';
     case ACCESS_LAST_SUPER_ADMIN = 'access/last_super_admin';
+
+    // Plugins
+    case PLUGIN_INVALID = 'plugin/invalid';
+    case PLUGIN_OTHER = 'plugin/other';
 }

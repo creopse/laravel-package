@@ -27,7 +27,8 @@ Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_PLUGINS-
     Route::get('plugins', [PluginController::class, 'index'])->name('plugins.index');
     Route::get('plugins/{id}', [PluginController::class, 'show'])->name('plugins.show');
     Route::post('plugins/install', [PluginController::class, 'install'])->name('plugins.install');
-    Route::put('plugins/{id}/update', [PluginController::class, 'update'])->name('plugins.update');
+    // PHP before 8.4 reads no file from a PUT: the panel sends a POST
+    Route::match(['post', 'put'], 'plugins/{id}/update', [PluginController::class, 'update'])->name('plugins.update');
     Route::put('plugins/{id}/enable', [PluginController::class, 'enable'])->name('plugins.enable');
     Route::put('plugins/{id}/disable', [PluginController::class, 'disable'])->name('plugins.disable');
     Route::delete('plugins/{id}/uninstall', [PluginController::class, 'uninstall'])->name('plugins.uninstall');

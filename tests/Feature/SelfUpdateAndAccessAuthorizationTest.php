@@ -163,3 +163,14 @@ it('scopes the per-user role and permission listings', function () {
 
     $this->getJson("/api/roles/user/{$other->id}")->assertOk();
 });
+
+it('says what is wrong with the own account instead of failing', function (string $field, ?string $value) {
+    User::factory()->create(['phone' => '+22890112233']);
+    $user = User::factory()->create(['phone' => null]);
+    Sanctum::actingAs($user, ['*']);
+
+    $this->putJson("/api/users/self/{$user->id}", [$field => $value])
+        ->assertStatus(422)->assertJsonPath('errorCode', 'form/invalid_data')->assertJsonStructure(['data' => [$field]]);
+
+    $this->putJson("/api/users/self/{$user->id}", ['phone' => null, 'lastname' => 'Diallo'])->assertOk();
+})->with([['phone', '+22890112233'], ['lastname', ''], ['firstname', null]]);
