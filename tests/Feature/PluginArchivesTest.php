@@ -32,7 +32,7 @@ function pluginArchive(string $id, string $class, string $table, ?string $boot =
         };");
     $zip->close();
 
-    return new UploadedFile($path, 'plugin.zip', 'application/zip', null, true);
+    return UploadedFile::fake()->createWithContent('plugin.zip', file_get_contents($path));
 }
 
 function notAPlugin(): UploadedFile
@@ -43,7 +43,7 @@ function notAPlugin(): UploadedFile
     $zip->addFromString('readme.txt', 'Hello');
     $zip->close();
 
-    return new UploadedFile($path, 'plugin.zip', 'application/zip', null, true);
+    return UploadedFile::fake()->createWithContent('plugin.zip', file_get_contents($path));
 }
 
 $clean = function () {

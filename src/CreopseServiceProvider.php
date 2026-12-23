@@ -74,6 +74,7 @@ use Creopse\Creopse\Helpers\AdminUrl;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Middleware\CaptureSessionMetadata;
 use Creopse\Creopse\Http\Middleware\CompressResponse;
+use Creopse\Creopse\Http\Middleware\ConvertRequestToSnakeCase;
 use Creopse\Creopse\Http\Middleware\EnsureAccountIsActive;
 use Creopse\Creopse\Http\Middleware\EnsureEmailIsVerified;
 use Creopse\Creopse\Http\Middleware\EnsureInstallationInProgress;
@@ -132,7 +133,6 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
-use TomLerendu\LaravelConvertCaseMiddleware\ConvertRequestToSnakeCase;
 use TomLerendu\LaravelConvertCaseMiddleware\ConvertResponseToCamelCase;
 
 class CreopseServiceProvider extends ServiceProvider
