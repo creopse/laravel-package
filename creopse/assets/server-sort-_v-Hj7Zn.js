@@ -1,0 +1,1 @@
+import{ref as s,computed as a}from"vue";const d=(o,t)=>{const r=s(null);return{sortParams:a(()=>r.value?.order?{sortBy:String(r.value.columnKey),sortDirection:r.value.order==="descend"?"desc":"asc"}:{}),sortOrder:e=>r.value?.columnKey===e?r.value.order:!1,handleSort:e=>{r.value=Array.isArray(e)?e[0]??null:e,o.value=1,t()}}};export{d as u};
