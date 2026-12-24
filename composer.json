@@ -45,6 +45,7 @@
     "require": {
         "php": "^8.2 || ^8.3 || ^8.4 || ^8.5",
         "alirezasedghi/laravel-image-faker": "^1.0",
+        "composer/semver": "^3.4",
         "doctrine/dbal": "^3.8 || ^4.0",
         "google/apiclient": "^2.15.0",
         "guzzlehttp/guzzle": "^7.2",

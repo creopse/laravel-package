@@ -76,4 +76,9 @@ enum ResponseErrorCode: string
     // Plugins
     case PLUGIN_INVALID = 'plugin/invalid';
     case PLUGIN_OTHER = 'plugin/other';
+    case PLUGIN_BROKEN = 'plugin/broken';
+    case PLUGIN_MIGRATION_FAILED = 'plugin/migration_failed';
+    case PLUGIN_NEEDS_CORE = 'plugin/needs_core';
+    case PLUGIN_NEEDS = 'plugin/needs';
+    case PLUGIN_NEEDED_BY = 'plugin/needed_by';
 }
