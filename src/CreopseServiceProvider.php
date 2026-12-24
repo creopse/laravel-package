@@ -103,6 +103,7 @@ use Creopse\Creopse\Models\Menu;
 use Creopse\Creopse\Models\MenuItem;
 use Creopse\Creopse\Models\MenuItemGroup;
 use Creopse\Creopse\Models\MenuLocation;
+use Creopse\Creopse\Models\NewsletterEmail;
 use Creopse\Creopse\Models\TrustedDevice;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\VideoSetting;
@@ -243,8 +244,9 @@ class CreopseServiceProvider extends ServiceProvider
             // Delete password reset tokens that have expired every 15 minutes
             $schedule->command('auth:clear-resets')->everyFifteenMinutes();
 
-            // Expired codes and devices, and what is older than a year in the log
-            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class]])->daily();
+            // Expired codes and devices, what is older than a year in the log, and
+            // the newsletter addresses that nobody confirmed
+            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class, NewsletterEmail::class]])->daily();
 
             // The articles published for later, whose time came
             $schedule->call(fn (ContentObserver $observer) => $observer->tellScheduled())

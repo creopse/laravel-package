@@ -2,6 +2,7 @@
 
 use Creopse\Creopse\Enums\ContentModel\ItemCreatorType;
 use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Models\AppSetting;
 use Creopse\Creopse\Models\ContentDraft;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
@@ -63,11 +64,12 @@ it('lists the contents with unpublished changes, a page and its sections once', 
 });
 
 it('lists the comments of the week, without the hidden ones', function () {
+    AppSetting::updateOrCreate(['key' => AppSetting::APPROVE_COMMENTS], ['value' => '0']);
     $article = NewsArticle::create(['title' => '{"en":"News"}', 'content' => '{"en":"Text"}', 'status' => 3]);
 
     foreach ([['new', 1, true], ['old', 8, true], ['hidden', 1, false]] as [$content, $days, $active]) {
         NewsComment::create(['name' => 'Bob', 'email' => 'bob@site.test', 'content' => $content, 'article_id' => $article->id, 'is_active' => $active])
-            ->forceFill(['created_at' => now()->subDays($days)])->saveQuietly();
+            ->forceFill(['created_at' => now()->subDays($days), 'reviewed_at' => $active ? null : now()])->saveQuietly();
     }
 
     $comments = pendingContentFor(PermissionList::MANAGE_NEWS)['comments'];

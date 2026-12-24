@@ -54,7 +54,7 @@ class NewsletterSender
 
         $recipients = $recipients->filter(fn ($recipient) => is_string($recipient))->unique()->values();
 
-        $deliveries = $this->subscribed(NewsletterEmail::whereNull('unsubscribed_at'), 'email', $recipients)
+        $deliveries = $this->subscribed(NewsletterEmail::subscribed(), 'email', $recipients)
             ->map(fn ($recipient) => ['type' => NewsletterDelivery::EMAIL, 'recipient' => $recipient])
             ->concat($this->subscribed(NewsletterPhone::query(), 'phone', $recipients)
                 ->map(fn ($recipient) => ['type' => NewsletterDelivery::PHONE, 'recipient' => $recipient]));
@@ -134,7 +134,7 @@ class NewsletterSender
             if ($delivery->type === NewsletterDelivery::PHONE) {
                 $this->sms->send($delivery->recipient, $campaign->raw_content);
             } else {
-                $subscriber = NewsletterEmail::where('email', $delivery->recipient)->whereNull('unsubscribed_at')->first();
+                $subscriber = NewsletterEmail::subscribed()->where('email', $delivery->recipient)->first();
 
                 if (! $subscriber) {
                     return NewsletterDelivery::SKIPPED;

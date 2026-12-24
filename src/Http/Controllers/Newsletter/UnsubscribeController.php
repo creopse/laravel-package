@@ -3,8 +3,8 @@
 namespace Creopse\Creopse\Http\Controllers\Newsletter;
 
 use Creopse\Creopse\Http\Controllers\Controller;
-use Creopse\Creopse\Models\AppInformation;
 use Creopse\Creopse\Models\NewsletterEmail;
+use Creopse\Creopse\Traits\ShowsNewsletterPage;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -14,6 +14,8 @@ use Illuminate\Http\Request;
  */
 class UnsubscribeController extends Controller
 {
+    use ShowsNewsletterPage;
+
     /**
      * Only ask: some mailboxes open every link to check it.
      */
@@ -27,17 +29,18 @@ class UnsubscribeController extends Controller
      */
     public function store(Request $request, int $id): View
     {
-        NewsletterEmail::whereKey($id)->whereNull('unsubscribed_at')->update(['unsubscribed_at' => now()]);
+        NewsletterEmail::whereKey($id)->whereNull('unsubscribed_at')
+            ->update(['unsubscribed_at' => now(), 'confirmation_sent_at' => null]);
 
         return $this->page($request, true);
     }
 
     private function page(Request $request, bool $done): View
     {
-        app()->setLocale($request->getPreferredLanguage([config('app.locale'), 'fr', 'en']) ?? config('app.locale'));
+        app()->setLocale($this->visitorLocale($request));
 
         return view('creopse::unsubscribe', [
-            'name' => AppInformation::where('key', 'name')->value('value') ?: config('app.name'),
+            'name' => $this->siteName(),
             'action' => $request->getRequestUri(),
             'done' => $done,
         ]);

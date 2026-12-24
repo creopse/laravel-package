@@ -16,6 +16,7 @@ return [
     'user_create_comment' => [
         'title' => 'A new comment is written for article :title',
         'content' => 'A new comment has been written by subscriber :name. Please check it in your account.',
+        'to_approve' => 'A comment of :name waits for your approval before the site shows it.',
         'action' => 'View comment',
     ],
     'user_entry_content' => [

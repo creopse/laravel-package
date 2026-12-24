@@ -16,6 +16,7 @@ return [
     'user_create_comment' => [
         'title' => 'Un nouveau commentaire est rédigé pour l\'article :title',
         'content' => 'Un nouveau commentaire a été écrit par l\'abonné :name. Veuillez le vérifier dans votre compte.',
+        'to_approve' => 'Un commentaire de :name attend votre validation avant de paraître sur le site.',
         'action' => 'Voir le commentaire',
     ],
     'user_entry_content' => [

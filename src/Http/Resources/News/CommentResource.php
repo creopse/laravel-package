@@ -21,6 +21,7 @@ class CommentResource extends JsonResource
             'email' => $this->when($this->resource->isEmailVisibleTo($request->user('sanctum')), $this->email),
             'content' => $this->content,
             'isActive' => $this->is_active,
+            'isAwaitingApproval' => $this->resource->isAwaitingApproval(),
             'createdAt' => $this->created_at,
             'updatedAt' => $this->updated_at,
             'article' => $this->whenLoaded('article', function () {

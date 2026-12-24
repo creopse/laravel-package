@@ -61,6 +61,18 @@ class AppSettingSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+            [
+                'key' => 'approveComments',
+                'value' => '1',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'key' => 'confirmNewsletterEmails',
+                'value' => '1',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
         ]);
     }
 }

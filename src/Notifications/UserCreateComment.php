@@ -49,7 +49,7 @@ class UserCreateComment extends Notification
             'comment' => $comment,
             'title' => __('creopse::notifications.user_create_comment.title', ['title' => Functions::trans($comment->article->title)]),
             // Guest comments have no author: fall back to the name they typed
-            'content' => __('creopse::notifications.user_create_comment.content', ['name' => (string) ($comment->author->fullname ?? $comment->name)]),
+            'content' => __('creopse::notifications.user_create_comment.'.($comment->isAwaitingApproval() ? 'to_approve' : 'content'), ['name' => (string) ($comment->author->fullname ?? $comment->name)]),
         ];
     }
 

@@ -2,11 +2,26 @@
 
 ## Unreleased
 
+Two migrations are added: run `php artisan creopse:update`, or `php artisan migrate`.
+
+### Added
+
+- **The comments can wait for an approval before the site shows them.** The dashboard lists those that wait, and the list of comments can show them alone. It is on for a new site. A site already in use goes on as before: turn it on in the settings of the panel. A comment written by someone who manages the news is shown at once.
+- **The newsletter asks for a confirmation.** Whoever types an address in the form of the site receives a message with a link, and gets no campaign before using it. An address that nobody confirms in 7 days is deleted. It is on for a new site, and to turn on in the settings for a site already in use. It needs a mail server: without one, the addresses are added at once, as before.
+- The answer of `POST /api/newsletter/emails` tells whether a confirmation is needed, in `needsConfirmation`. That of `POST /api/news-comments` tells whether the comment waits, in `isAwaitingApproval`. The form of the site can say so to the visitor.
+
+### Changed
+
+- The import of users and subscribers in the panel reads `.xlsx` and `.csv` files. The old `.xls` format is no longer read: save the file as `.xlsx` first. The library that read it had two security alerts, and no version on npm fixes them.
+
 ### Fixed
 
 - **The search of the articles no longer reads the code behind the texts.** A word such as "strong" or "fr" found nearly all of them. Capitals and accents no longer matter, and several words may be anywhere in the article.
 - A new tag typed in an article may hold quotes: it was saved in a form that the panel could not read. A tag made only of digits, such as a year, can be created too.
 - On MySQL, the content of an article was limited to 64 KB for all its languages. A migration widens it.
+- In the settings of the panel, the button that saves did nothing once the page was scrolled a little: an invisible block covered it.
+- From the dashboard, "View all" shows the articles that wait. The tab was the right one, but it listed them all.
+- The import of a `.csv` file keeps the + of a phone number and the accents of a file saved by Excel. A file that cannot be read says so.
 
 ## 0.5.0
 

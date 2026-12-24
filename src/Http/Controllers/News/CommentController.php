@@ -7,6 +7,7 @@ use Creopse\Creopse\Events\News\CommentCreatedEvent;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\News\CommentRequest;
 use Creopse\Creopse\Http\Resources\News\CommentResource;
+use Creopse\Creopse\Models\AppSetting;
 use Creopse\Creopse\Models\NewsComment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +36,10 @@ class CommentController extends Controller
                         $q->orWhere('email', 'like', '%'.$query.'%');
                     }
                 });
+            }
+
+            if ($request->query('status') === 'awaiting') {
+                $newsComments = $newsComments->awaitingApproval();
             }
 
             $this->applySort($newsComments, $request, [
@@ -75,13 +80,17 @@ class CommentController extends Controller
         // taken straight from request input, letting any anonymous visitor
         // post a pre-approved comment under someone else's identity.
         // author_id now only ever reflects the actual caller (null for a
-        // guest), and is_active is left to the model's own default.
+        // guest), and is_active is up to the settings of the site.
+        $isActive = ! AppSetting::isOn(AppSetting::APPROVE_COMMENTS, true)
+            || NewsComment::canModerate($request->user('sanctum'));
+
         $newsComment = NewsComment::create([
             'name' => $request->input('name'),
             'email' => $request->input('email'),
             'content' => $request->input('content'),
             'article_id' => $request->input('article_id'),
             'author_id' => Auth::id(),
+            'is_active' => $isActive,
         ]);
 
         event(new CommentCreatedEvent($newsComment->id, $request->input('article_id')));
@@ -111,7 +120,14 @@ class CommentController extends Controller
         // SEC-10: author_id must never be mass-assignable here - open
         // assignment let any authenticated caller reassign an existing
         // comment's authorship to impersonate someone else.
-        $newsComment->update($request->only(['name', 'email', 'content', 'is_active', 'article_id']));
+        $newsComment->fill($request->only(['name', 'email', 'content', 'is_active', 'article_id']));
+
+        // Also when a moderator decides to leave it hidden
+        if ($request->has('is_active')) {
+            $newsComment->reviewed_at = now();
+        }
+
+        $newsComment->save();
 
         return $this->sendResponse(
             new CommentResource($newsComment),
