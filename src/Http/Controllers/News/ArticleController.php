@@ -49,11 +49,7 @@ class ArticleController extends Controller
             $newsArticles = NewsArticle::visibleTo($user);
 
             if ($query) {
-                $newsArticles = $newsArticles->where(function ($q) use ($query) {
-                    $q->where('title', 'like', '%'.$query.'%')
-                        ->orWhere('summary', 'like', '%'.$query.'%')
-                        ->orWhere('content', 'like', '%'.$query.'%');
-                });
+                $newsArticles->search((string) $query);
             }
 
             if ($status && $status > 0) {
@@ -217,21 +213,7 @@ class ArticleController extends Controller
             ]);
 
             if ($request->has('tags')) {
-                $tags = $request->input('tags');
-                $tagIds = [];
-
-                foreach ($tags as $tag) {
-                    if (is_numeric($tag)) {
-                        $tagIds[] = $tag;
-                    } else {
-                        $newTag = NewsTag::firstOrCreate([
-                            'name' => '{ "en": "'.$tag.'", "fr": "'.$tag.'" }',
-                        ]);
-                        $tagIds[] = $newTag->id;
-                    }
-                }
-
-                $newsArticle->tags()->sync($tagIds);
+                $newsArticle->tags()->sync(NewsTag::idsOf((array) $request->input('tags')));
             }
 
             if ($request->has('categories')) {
@@ -283,11 +265,7 @@ class ArticleController extends Controller
             ->where(function ($q) {
                 $q->whereNull('published_at')->orWhere('published_at', '<=', Carbon::now());
             })
-            ->where(function ($q) use ($query) {
-                $q->where('title', 'like', '%'.$query.'%')
-                    ->orWhere('summary', 'like', '%'.$query.'%')
-                    ->orWhere('content', 'like', '%'.$query.'%');
-            })
+            ->search($query)
             ->orderBy('published_at', 'desc')
             ->get();
 
@@ -311,7 +289,7 @@ class ArticleController extends Controller
      */
     public function searchArticles(Request $request, string $query = '')
     {
-        $newsArticles = NewsArticle::visibleTo($request->user('sanctum'))->where('title', 'like', '%'.$query.'%')->get();
+        $newsArticles = NewsArticle::visibleTo($request->user('sanctum'))->search($query, ['title'])->get();
 
         return $this->sendResponse(ArticleResource::collection($newsArticles->load(['categories', 'tags'])));
     }
@@ -421,21 +399,7 @@ class ArticleController extends Controller
             $newsArticle->update($request->except(['tags', 'categories', 'slug', 'base_updated_at', 'draft_revision']));
 
             if ($request->has('tags')) {
-                $tags = $request->input('tags');
-                $tagIds = [];
-
-                foreach ($tags as $tag) {
-                    if (is_numeric($tag)) {
-                        $tagIds[] = $tag;
-                    } else {
-                        $newTag = NewsTag::firstOrCreate([
-                            'name' => '{ "en": "'.$tag.'", "fr": "'.$tag.'" }',
-                        ]);
-                        $tagIds[] = $newTag->id;
-                    }
-                }
-
-                $newsArticle->tags()->sync($tagIds);
+                $newsArticle->tags()->sync(NewsTag::idsOf((array) $request->input('tags')));
             }
 
             if ($request->has('categories')) {
