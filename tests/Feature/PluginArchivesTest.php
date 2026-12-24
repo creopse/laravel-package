@@ -17,7 +17,7 @@ function pluginArchive(string $id, string $class, string $table, ?string $boot =
     $zip->addFromString('plugin.json', json_encode([
         'id' => $id, 'name' => $id, 'version' => '1.0.0', 'plugin' => "$class\\Main", 'autoload' => ['psr-4' => ["$class\\" => 'src/']],
     ]));
-    $zip->addFromString('frontend/remoteEntry.js', '//');
+    $zip->addFromString('frontend/assets/Home.js', '//');
     $zip->addFromString('backend/src/Main.php', "<?php namespace $class;
         class Main implements \\Creopse\\Creopse\\Contracts\\PluginInterface {
             public function getId(): string { return '$id'; }
@@ -133,4 +133,27 @@ it('removes the tables of a plugin, and only these, whatever was installed after
     expect(Schema::hasTable('acme_first'))->toBeFalse()
         ->and(Schema::hasTable('acme_last'))->toBeTrue()
         ->and(Schema::hasTable('users'))->toBeTrue();
+});
+
+it('keeps the sources of a plugin being written, which the site only has a link to', function () {
+    $sources = sys_get_temp_dir().'/acme-sources-'.uniqid();
+    File::ensureDirectoryExists("$sources/src");
+    File::put("$sources/src/Main.php", '<?php');
+    File::put("$sources/plugin.json", json_encode(['id' => 'acme/linked', 'version' => '1.0.0', 'plugin' => 'AcmeLinked\\Main']));
+
+    try {
+        foreach (['uninstall', 'update'] as $action) {
+            File::ensureDirectoryExists(storage_path('plugins'));
+            symlink($sources, storage_path('plugins/acme-linked'));
+
+            $action === 'uninstall'
+                ? $this->deleteJson('/api/plugins/acme-linked/uninstall')->assertOk()
+                : $this->post('/api/plugins/acme-linked/update', ['plugin' => pluginArchive('acme/linked', 'AcmeLinked', 'acme_linked')])->assertOk();
+
+            expect(is_link(storage_path('plugins/acme-linked')))->toBeFalse()
+                ->and(File::get("$sources/src/Main.php"))->toBe('<?php');
+        }
+    } finally {
+        File::deleteDirectory($sources);
+    }
 });
