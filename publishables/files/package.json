@@ -44,9 +44,9 @@
         "vue-tsc": "^2.2.4"
     },
     "dependencies": {
-        "@creopse/cli": "^0.0.18",
-        "@creopse/utils": "^0.3.1",
-        "@creopse/vue": "^0.0.82",
+        "@creopse/cli": "^0.0.20",
+        "@creopse/utils": "^0.5.1",
+        "@creopse/vue": "^0.0.86",
         "@inertiajs/vite": "^3.4.0",
         "@inertiajs/vue3": "^3.4.0",
         "@noble/ciphers": "^2.2.0",

@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+A text editor of our own in the panel, and a licence.
+
+```bash
+composer require "creopse/creopse:^0.5" -W
+php artisan creopse:update
+```
+
+No migration is added, and the files and the components of the site do not change.
 
 ### Check after upgrading
 
@@ -9,6 +18,15 @@
 - A plugin that uses the text editor has to be built again, with the new `@creopse/bridge`.
 - New sites get `resources/css/editor-content.css` in place of `ckeditor5-content.css`. An existing site keeps its file, which still works. To replace it, copy the new one from `vendor/creopse/creopse/resources/css`, and change the `@import` of `app.css`.
 - A video added in a text now shows on the site without any script. Those already written do too, once their text is saved again.
+
+### Added
+
+- `creopse/THIRD-PARTY-NOTICES.txt` lists the libraries that the panel contains, with their licences.
+- New sites come with the CLI 0.0.20, whose `creopse plugin create` starts a plugin.
+
+### Fixed
+
+- **A new site no longer goes back to 0.3.** The files given to a new site still asked for Creopse `^0.3`, so that installing 0.4.0 ended on 0.3.1. On a site installed so, `composer require "creopse/creopse:^0.5" -W` then `php artisan creopse:update` put it right.
 
 ## 0.4.0
 
