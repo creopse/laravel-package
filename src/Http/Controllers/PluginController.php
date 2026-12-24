@@ -48,7 +48,7 @@ class PluginController extends Controller
 
         return $this->sendResponse(
             collect($this->installed())
-                ->filter(fn (array $plugin) => $plugin['active'] && $plugin['hasFrontend'] && ! $plugin['error'])
+                ->filter(fn (array $plugin) => $plugin['active'] && ($plugin['hasFrontend'] || ! empty($plugin['settings']['fields'])) && ! $plugin['error'])
                 ->map(fn (array $plugin) => array_filter(
                     $this->withinRightsOf($user, $plugin),
                     fn (string $field) => in_array($field, self::PANEL_FIELDS, true),

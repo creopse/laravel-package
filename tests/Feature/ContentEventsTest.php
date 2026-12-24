@@ -141,3 +141,21 @@ it('saves the content even when a plugin that follows it breaks', function () us
     expect($article()->exists)->toBeTrue()
         ->and(unserialize(serialize(new ContentPublishedEvent('article', 3)))->id)->toBe(3);
 });
+
+it('gives the event to a listener class of a plugin', function () {
+    $listener = new class
+    {
+        public static array $told = [];
+
+        public function handle(ContentCreatedEvent $event): void
+        {
+            self::$told[] = $event->id;
+        }
+    };
+    app(PluginManager::class)->addHook(ContentCreatedEvent::class, $listener::class);
+    app(PluginManager::class)->addHook(ContentCreatedEvent::class, [$listener::class, 'handle']);
+
+    event(new ContentCreatedEvent(ContentCreatedEvent::PAGE, 4));
+
+    expect($listener::$told)->toBe([4, 4]);
+});

@@ -348,7 +348,8 @@ class DatabaseDump
 
     private function dropAll(Connection $connection): void
     {
-        $connection->getPdo()->exec($this->isMySql($connection) ? 'SET foreign_key_checks = 0' : 'PRAGMA defer_foreign_keys = ON');
+        // SQLite ignores the first in a transaction, and the second outside of one
+        $connection->getPdo()->exec($this->isMySql($connection) ? 'SET foreign_key_checks = 0' : 'PRAGMA foreign_keys = OFF; PRAGMA defer_foreign_keys = ON');
 
         foreach ($this->tables($connection, views: true) as $view) {
             $connection->getPdo()->exec('DROP VIEW IF EXISTS '.$this->quoteName($connection, $view));

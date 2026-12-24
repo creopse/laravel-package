@@ -35,6 +35,9 @@ class PluginManager
     /** @var array<string, string> the version of each registered plugin, by folder name */
     protected array $versions = [];
 
+    /** @var array<string, array<string, mixed>> */
+    protected array $manifests = [];
+
     /** @var array<string, string> why a plugin did not start in this process, by folder name */
     protected array $failures = [];
 
@@ -200,6 +203,7 @@ class PluginManager
 
         $this->plugins[$plugin->getId()] = $plugin;
         $this->versions[$this->sanitizeId($plugin->getId())] = $manifest['version'] ?? $plugin->getVersion();
+        $this->manifests[$this->sanitizeId($plugin->getId())] = $manifest;
     }
 
     public function bootAll(): void
@@ -402,7 +406,7 @@ class PluginManager
     /**
      * Add results to the search of the panel. The callback gets what is looked for and the
      * account that looks, whose rights it must check, and gives a list of:
-     * ['title' => text or one for each language, 'path' => '/acme-shop/orders?id=3',
+     * ['title' => text or one for each language, 'path' => '/orders?id=3',
      *  'description' => optional, 'icon' => optional name from icones.js.org].
      *
      * @param  callable(string, Authorizable): iterable<array<string, mixed>>  $search
@@ -433,12 +437,17 @@ class PluginManager
     /**
      * Run code when something happens. An error there is only reported: what the user was
      * doing goes on. An answer meant for them, such as a refused value, still reaches them.
+     *
+     * @param  callable|class-string|array{class-string, string}  $listener  a function, or a class with a
+     *                                                                       `handle` method, which may wait in the queue
      */
-    public function addHook(string $event, callable $callback): void
+    public function addHook(string $event, callable|string|array $listener): void
     {
-        \Event::listen($event, function (...$arguments) use ($callback) {
+        $listener = $this->app->make('events')->makeListener($listener);
+
+        \Event::listen($event, function (...$arguments) use ($event, $listener) {
             try {
-                return $callback(...$arguments);
+                return $listener($event, $arguments);
             } catch (ValidationException|HttpExceptionInterface|HttpResponseException $e) {
                 throw $e;
             } catch (\Throwable $e) {
@@ -469,7 +478,8 @@ class PluginManager
                         $found[] = [
                             'plugin' => $id,
                             'title' => $result['title'],
-                            'path' => '/'.ltrim((string) $result['path'], '/'),
+                            // One of its pages, whose addresses start with its name
+                            'path' => "/$id/".ltrim((string) $result['path'], '/'),
                             'description' => $result['description'] ?? null,
                             'icon' => $result['icon'] ?? null,
                         ];
@@ -782,7 +792,8 @@ class PluginManager
         try {
             return $this->readManifest(storage_path('plugins/'.$this->sanitizeId($id)));
         } catch (PluginException) {
-            return [];
+            // Loaded from elsewhere, as in the tests of a plugin
+            return $this->manifests[$this->sanitizeId($id)] ?? [];
         }
     }
 

@@ -144,7 +144,7 @@ it('runs the commands and the tasks of a plugin', function () {
 
 it('adds the results of the plugins to the search, without those of one that breaks', function () {
     kitInstall('finds', boot: '$manager->registerSearch(fn (string $query, $user) => $user->can("manage-content")
-        ? array_fill(0, 9, ["title" => ["en" => "Order $query"], "path" => "kit-finds/orders?id=3"]) : []);');
+        ? array_fill(0, 9, ["title" => ["en" => "Order $query"], "path" => "/orders?id=3"]) : []);');
     kitInstall('breaks', boot: '$manager->registerSearch(fn () => throw new \Exception("No"));');
     kitUser(PermissionList::MANAGE_CONTENT);
 
@@ -233,6 +233,10 @@ it('refuses a wrong setting, and stores none of the others', function () use ($f
     }
 
     expect(AppSetting::where('key', 'like', 'plugin:%')->exists())->toBeFalse();
+
+    // Named as on the screen
+    $this->putJson('/api/plugins/kit-settings/settings', ['values' => [['key' => 'shop_name', 'value' => '']]])
+        ->assertStatus(422)->assertJsonFragment(['message' => 'The Name field is required.']);
 });
 
 it('gives the settings of a plugin to those who have the right permission', function () use ($fields) {

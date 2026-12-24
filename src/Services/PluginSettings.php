@@ -57,7 +57,7 @@ class PluginSettings
     public function save(string $id, array $values): void
     {
         $fields = collect($this->fields($id))->keyBy('key')->intersectByKeys($values);
-        $labels = $fields->map(fn (array $field) => $field['key'])->all();
+        $labels = $fields->map(fn (array $field) => $this->label($field))->all();
 
         $values = Validator::make($values, $fields->map(fn (array $field) => $this->rules($field))->all(), [], $labels)->validate();
 
@@ -108,6 +108,20 @@ class PluginSettings
             fn (array $field) => ['type' => 'text', 'required' => false, ...$field],
             $this->manager->manifestOf($id)['settings']['fields'] ?? [],
         );
+    }
+
+    /**
+     * The name that the panel shows, for the messages.
+     *
+     * @param  array<string, mixed>  $field
+     */
+    private function label(array $field): string
+    {
+        $label = $field['label'] ?? $field['key'];
+
+        return is_array($label)
+            ? (string) ($label[app()->getLocale()] ?? $label[config('app.fallback_locale')] ?? (reset($label) ?: $field['key']))
+            : $label;
     }
 
     /**

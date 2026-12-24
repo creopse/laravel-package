@@ -22,6 +22,7 @@ class CaptureSessionMetadata
         // Capture only for requests authenticated with an active session
         if (
             $request->user() &&
+            $request->hasSession() && // An access token comes without one
             $request->session()->getId() &&
             $request->session()->has('_token')
         ) {  // Verify that it is a genuine session
