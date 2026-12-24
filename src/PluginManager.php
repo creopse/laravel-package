@@ -3,21 +3,41 @@
 namespace Creopse\Creopse;
 
 use Composer\Autoload\ClassLoader;
+use Composer\InstalledVersions;
+use Composer\Semver\Semver;
 use Creopse\Creopse\Contracts\PluginInterface;
 use Creopse\Creopse\Enums\AccessGuard;
+use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Exceptions\PluginException;
+use Creopse\Creopse\Http\Middleware\EnsureAccountIsActive;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\File;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 class PluginManager
 {
-    /** @var PluginInterface[] */
+    /** @var array<string, PluginInterface> */
     protected array $plugins = [];
 
-    /** @var string[] names declared through registerPermissions() */
+    /** @var array<string, string> the version of each registered plugin, by folder name */
+    protected array $versions = [];
+
+    /** @var array<string, string> why a plugin did not start in this process, by folder name */
+    protected array $failures = [];
+
+    /** @var array<string, string[]> names declared through registerPermissions(), by folder name */
     protected array $registeredPermissions = [];
+
+    /** The plugin whose code is running, by folder name */
+    protected ?string $running = null;
+
+    protected bool $watching = false;
+
+    /** The plugin being tried goes away if it breaks */
+    protected bool $trying = false;
 
     protected ClassLoader $autoloader;
 
@@ -31,44 +51,56 @@ class PluginManager
     // -------------------------------------------------------------------------
 
     /**
-     * Scan storage/plugins/ and load every installed and active plugin.
+     * Scan storage/plugins/ and load every installed and active plugin, those that
+     * others depend on first. A plugin that cannot be loaded is left out.
      */
     public function discoverAll(): void
     {
-        $basePath = storage_path('plugins');
+        /** @var array<string, array{0: string, 1: array<string, mixed>}> $found */
+        $found = [];
 
-        if (! is_dir($basePath)) {
-            return;
-        }
+        foreach (glob(storage_path('plugins/*/plugin.json')) ?: [] as $manifestPath) {
+            $path = dirname($manifestPath);
 
-        $activeState = $this->getActiveState($basePath);
+            $this->guard(basename($path), function () use ($path, &$found) {
+                $manifest = $this->readManifest($path);
+                $id = $this->sanitizeId($manifest['id']);
 
-        foreach (glob("$basePath/*/plugin.json") as $manifestPath) {
-            $pluginPath = dirname($manifestPath);
-
-            try {
-                $manifest = $this->readManifest($pluginPath);
-
-                // The panel saves the state under the name of the folder
-                if (empty($activeState[$this->sanitizeId($manifest['id'])]) && empty($activeState[$manifest['id']])) {
-                    continue;
+                if (! $this->isActive($id)) {
+                    return;
                 }
 
-                $this->loadFromPath($pluginPath);
-            } catch (\Throwable $e) {
-                report($e);
+                $this->checkCoreVersion($manifest);
+                $found[$id] = [$path, $manifest];
+            });
+        }
+
+        // All of them before any class is read: one may extend a class of another
+        foreach ($found as $id => [$path, $manifest]) {
+            if (! $this->guard($id, fn () => $this->registerAutoloader($path, $manifest))) {
+                unset($found[$id]);
             }
         }
-    }
 
-    protected function getActiveState(string $basePath): array
-    {
-        $path = "$basePath/.active.json";
-        if (! file_exists($path)) {
-            return [];
+        $waiting = [];
+
+        foreach ($found as $id => [$path, $manifest]) {
+            $this->guard($id, function () use ($id, $path, $manifest, &$waiting) {
+                $waiting[$id] = $this->instantiate($path, $manifest);
+            });
         }
 
-        return json_decode(file_get_contents($path), true) ?? [];
+        while ($waiting) {
+            $ready = array_filter($waiting, fn (PluginInterface $plugin, string $id) => ! array_intersect(
+                array_keys($this->dependencies($found[$id][1], $plugin)),
+                array_keys($waiting),
+            ), ARRAY_FILTER_USE_BOTH);
+
+            foreach ($ready ?: $waiting as $id => $plugin) {
+                $this->guard($id, fn () => $this->register($plugin, $found[$id][1]));
+                unset($waiting[$id]);
+            }
+        }
     }
 
     public function loadFromPath(string $pluginPath): void
@@ -76,10 +108,41 @@ class PluginManager
         $manifest = $this->readManifest($pluginPath);
 
         $this->registerAutoloader($pluginPath, $manifest);
+        $this->register($this->instantiate($pluginPath, $manifest), $manifest);
+    }
 
+    /**
+     * Read the class of a plugin that does not run yet, to know whether it can.
+     *
+     * @param  bool  $stays  whether to keep the error with the plugin when PHP stops there
+     *
+     * @throws PluginException
+     */
+    public function tryOut(string $pluginPath, bool $stays = false): PluginInterface
+    {
+        $manifest = $this->readManifest($pluginPath);
+        $plugin = null;
+        $this->trying = ! $stays;
+
+        $this->guard($this->sanitizeId($manifest['id']), function () use ($pluginPath, $manifest, &$plugin) {
+            $this->registerAutoloader($pluginPath, $manifest);
+            $plugin = $this->instantiate($pluginPath, $manifest);
+        }, rethrow: true);
+
+        $this->trying = false;
+
+        return $plugin;
+    }
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     */
+    protected function instantiate(string $pluginPath, array $manifest): PluginInterface
+    {
         $pluginClass = $manifest['plugin'];
 
-        if (! class_exists($pluginClass)) {
+        // Looked for in the files: after an update, PHP still holds the class of the former version
+        if (! $this->hasClassFile($pluginPath, $manifest) || ! class_exists($pluginClass)) {
             throw new PluginException("Class [$pluginClass] not found in [$pluginPath].");
         }
 
@@ -89,39 +152,180 @@ class PluginManager
             throw new PluginException("[$pluginClass] must implement PluginInterface.");
         }
 
-        $this->register($plugin);
+        return $plugin;
+    }
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     */
+    protected function hasClassFile(string $pluginPath, array $manifest): bool
+    {
+        $class = ltrim($manifest['plugin'], '\\');
+
+        foreach ($manifest['autoload']['psr-4'] ?? [] as $namespace => $path) {
+            $file = rtrim("$pluginPath/$path", '/').'/'.str_replace('\\', '/', substr($class, strlen($namespace))).'.php';
+
+            if (str_starts_with($class, $namespace) && is_file($file)) {
+                return true;
+            }
+        }
+
+        // Its own autoloader may know the class
+        return is_file("$pluginPath/vendor/autoload.php");
     }
 
     // -------------------------------------------------------------------------
     // Register & Boot
     // -------------------------------------------------------------------------
 
-    public function register(PluginInterface $plugin): void
+    /**
+     * @param  array<string, mixed>  $manifest
+     */
+    public function register(PluginInterface $plugin, array $manifest = []): void
     {
-        $this->resolveDependencies($plugin);
+        $this->checkDependencies($manifest, $plugin);
+
         $this->plugins[$plugin->getId()] = $plugin;
+        $this->versions[$this->sanitizeId($plugin->getId())] = $manifest['version'] ?? $plugin->getVersion();
     }
 
     public function bootAll(): void
     {
         foreach ($this->plugins as $plugin) {
-            try {
-                $plugin->boot($this);
-            } catch (\Throwable $e) {
-                // One broken plugin must not take the site down
-                report($e);
-            }
+            $this->guard($this->sanitizeId($plugin->getId()), fn () => $plugin->boot($this));
         }
+    }
+
+    /**
+     * Run the code of a plugin: one that breaks must not take the site down.
+     *
+     * An exception leaves it out of this request. PHP cannot recover from some errors,
+     * such as a method missing from a class: the request is lost, and the plugin is
+     * disabled so that the next one is not.
+     */
+    protected function guard(string $id, callable $code, bool $rethrow = false): bool
+    {
+        if (! $this->watching) {
+            $this->watching = true;
+            register_shutdown_function(fn () => $this->disableAfterCrash());
+        }
+
+        $router = $this->app->make('router');
+        $groups = $router->getGroupStack();
+        $before = $this->running;
+        $this->running = $id;
+
+        try {
+            $code();
+
+            return true;
+        } catch (\Throwable $e) {
+            // The routes of the site would else be added to the group the plugin was in
+            (function () use ($groups) {
+                $this->groupStack = $groups;
+            })->call($router);
+
+            if ($rethrow) {
+                throw $e;
+            }
+
+            $this->failures[$id] = $e->getMessage();
+            report($e);
+
+            return false;
+        } finally {
+            $this->running = $before;
+        }
+    }
+
+    protected function disableAfterCrash(): void
+    {
+        if ($this->running === null || $this->trying) {
+            return;
+        }
+
+        $this->setActive($this->running, false);
+        $this->writeData('.errors.json', [$this->running => error_get_last()['message'] ?? 'The plugin stopped the request.']
+            + $this->readData('.errors.json'));
+    }
+
+    // -------------------------------------------------------------------------
+    // State
+    // -------------------------------------------------------------------------
+
+    /**
+     * Kept in storage/plugins/.active.json, by folder name, so that it is known
+     * without running any plugin.
+     */
+    public function isActive(string $id): bool
+    {
+        $state = $this->readData('.active.json');
+
+        return ! empty($state[$this->sanitizeId($id)]) || ! empty($state[$id]);
+    }
+
+    public function setActive(string $id, bool $active): void
+    {
+        $this->writeData('.active.json', [$this->sanitizeId($id) => $active] + $this->readData('.active.json'));
+
+        if ($active) {
+            $this->forgetError($id);
+        }
+    }
+
+    /**
+     * Why a plugin does not run although it is active, or why it was disabled.
+     */
+    public function errorOf(string $id): ?string
+    {
+        $id = $this->sanitizeId($id);
+
+        return $this->failures[$id] ?? $this->readData('.errors.json')[$id] ?? null;
+    }
+
+    public function forgetError(string $id): void
+    {
+        $errors = $this->readData('.errors.json');
+
+        if (isset($errors[$this->sanitizeId($id)])) {
+            unset($errors[$this->sanitizeId($id)]);
+            $this->writeData('.errors.json', $errors);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function readData(string $file): array
+    {
+        $path = storage_path("plugins/$file");
+
+        return is_file($path) ? json_decode(file_get_contents($path), true) ?? [] : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function writeData(string $file, array $data): void
+    {
+        File::ensureDirectoryExists(storage_path('plugins'));
+
+        // In one go: another request never reads half a file
+        File::replace(storage_path("plugins/$file"), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     // -------------------------------------------------------------------------
     // API exposed to plugins
     // -------------------------------------------------------------------------
 
+    /**
+     * The routes get the limit of requests of Creopse, and refuse a disabled account
+     * as soon as they ask for one with `auth`.
+     */
     public function registerRoutes(string $path): void
     {
-        $this->app->booted(
-            fn () => \Route::middleware('api')->prefix('api')->group($path)
+        $this->whenBooted(
+            fn () => \Route::middleware(['api', 'throttle:creopse-api', EnsureAccountIsActive::class])->prefix('api')->group($path)
         );
     }
 
@@ -159,30 +363,86 @@ class PluginManager
      */
     public function registerPermissions(array $permissions): void
     {
+        $id = $this->running ?? '';
+
         foreach ($permissions as $permission) {
-            $this->registeredPermissions[] = $permission['name'];
+            $this->registeredPermissions[$id][] = $permission['name'];
         }
 
-        $this->app->booted(function () use ($permissions) {
-            if (! Schema::hasTable('permissions')) {
+        $this->whenBooted(function () use ($id, $permissions) {
+            $guard = AccessGuard::ADMIN->value;
+
+            try {
+                // Kept in the cache by the package of the permissions
+                $known = $this->app[PermissionRegistrar::class]->getPermissions(['guard_name' => $guard])->pluck('name')->all();
+            } catch (QueryException) {
+                // The site is not installed yet
                 return;
             }
 
+            $created = [];
+
             foreach ($permissions as $permission) {
-                Permission::firstOrCreate(
-                    [
-                        'name' => $permission['name'],
-                        'guard_name' => AccessGuard::ADMIN->value,
-                    ],
+                if (in_array($permission['name'], $known, true)) {
+                    continue;
+                }
+
+                $model = Permission::firstOrCreate(
+                    ['name' => $permission['name'], 'guard_name' => $guard],
                     [
                         'display_name' => $permission['display_name'] ?? $permission['name'],
                         'description' => $permission['description'] ?? null,
                     ]
                 );
+
+                if ($model->wasRecentlyCreated) {
+                    $created[] = $permission['name'];
+                }
             }
 
-            $this->app[PermissionRegistrar::class]->forgetCachedPermissions();
+            if ($created && $id !== '') {
+                $owned = $this->readData('.permissions.json');
+                $owned[$id] = array_values(array_unique([...$owned[$id] ?? [], ...$created]));
+                $this->writeData('.permissions.json', $owned);
+            }
         });
+    }
+
+    /**
+     * Delete the permissions a plugin brought, unless something else uses them.
+     */
+    public function removePermissions(string $id): void
+    {
+        $id = $this->sanitizeId($id);
+        $owned = $this->readData('.permissions.json');
+        $names = $owned[$id] ?? [];
+
+        if (! $names) {
+            return;
+        }
+
+        unset($owned[$id]);
+
+        $others = collect($this->registeredPermissions)->except($id)->flatten()
+            ->merge(collect($owned)->flatten())
+            ->merge(array_column(PermissionList::cases(), 'value'));
+
+        Permission::where('guard_name', AccessGuard::ADMIN->value)
+            ->whereIn('name', collect($names)->diff($others))
+            ->get()
+            ->each(fn (Permission $permission) => $permission->delete());
+
+        $this->writeData('.permissions.json', $owned);
+    }
+
+    /**
+     * Run a part of the start of a plugin once the application is ready.
+     */
+    protected function whenBooted(callable $code): void
+    {
+        $id = $this->running;
+
+        $this->app->booted(fn () => $id === null ? $code() : $this->guard($id, $code));
     }
 
     // -------------------------------------------------------------------------
@@ -204,6 +464,115 @@ class PluginManager
     }
 
     // -------------------------------------------------------------------------
+    // Requirements
+    // -------------------------------------------------------------------------
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     *
+     * @throws PluginException
+     */
+    public function checkCoreVersion(array $manifest): void
+    {
+        $needs = $manifest['extra']['min-core-version'] ?? null;
+        $current = $this->coreVersion();
+
+        if ($needs && $current && ! $this->satisfies($current, ">=$needs")) {
+            throw new PluginException(
+                "It needs Creopse $needs, this site has $current.",
+                ResponseErrorCode::PLUGIN_NEEDS_CORE,
+                ['needs' => $needs, 'current' => $current],
+            );
+        }
+    }
+
+    /**
+     * The version of Creopse, or null for one taken from a branch.
+     */
+    public function coreVersion(): ?string
+    {
+        $version = InstalledVersions::isInstalled('creopse/creopse') ? InstalledVersions::getPrettyVersion('creopse/creopse') : null;
+
+        return $version && preg_match('/^v?\d+\.\d+/', $version) ? ltrim($version, 'v') : null;
+    }
+
+    /**
+     * Every plugin it depends on must run, in a version that suits it.
+     *
+     * @param  array<string, mixed>  $manifest
+     *
+     * @throws PluginException
+     */
+    public function checkDependencies(array $manifest, ?PluginInterface $plugin = null): void
+    {
+        foreach ($this->dependencies($manifest, $plugin) as $id => $needs) {
+            $found = $this->versions[$id] ?? null;
+
+            if ($found === null || ! $this->satisfies($found, $needs)) {
+                throw new PluginException(
+                    "It needs the plugin [$id] $needs, ".($found === null ? 'which does not run.' : "$found is installed."),
+                    ResponseErrorCode::PLUGIN_NEEDS,
+                    ['id' => $id, 'needs' => $needs, 'found' => $found],
+                );
+            }
+        }
+    }
+
+    /**
+     * The running plugins would no longer work without this one, or with this version of it.
+     *
+     * @throws PluginException
+     */
+    public function checkDependents(string $id, ?string $version = null): void
+    {
+        $id = $this->sanitizeId($id);
+        $broken = [];
+
+        foreach ($this->plugins as $plugin) {
+            $dependent = $this->sanitizeId($plugin->getId());
+            $needs = $this->dependencies($this->manifestOf($dependent), $plugin)[$id] ?? null;
+
+            if ($needs !== null && $dependent !== $id && ($version === null || ! $this->satisfies($version, $needs))) {
+                $broken[] = $dependent;
+            }
+        }
+
+        if ($broken) {
+            throw new PluginException(
+                'Other plugins need it: '.implode(', ', $broken).'.',
+                ResponseErrorCode::PLUGIN_NEEDED_BY,
+                ['plugins' => $broken],
+            );
+        }
+    }
+
+    /**
+     * What plugin.json and the class of a plugin ask for, by folder name.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, string>
+     */
+    protected function dependencies(array $manifest, ?PluginInterface $plugin = null): array
+    {
+        $dependencies = [];
+
+        foreach (($manifest['dependencies'] ?? []) + ($plugin?->getDependencies() ?? []) as $id => $needs) {
+            $dependencies[$this->sanitizeId($id)] = $needs ?: '*';
+        }
+
+        return $dependencies;
+    }
+
+    protected function satisfies(string $version, string $constraint): bool
+    {
+        try {
+            return Semver::satisfies($version, $constraint);
+        } catch (\UnexpectedValueException $e) {
+            throw new PluginException("[$constraint] or [$version] is not a version.", previous: $e);
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
@@ -218,15 +587,17 @@ class PluginManager
     }
 
     /**
-     * Permission names declared by the plugins booted in this process.
-     * Disabled plugins never boot, so this is not the full list of plugin
-     * permissions stored in the database.
+     * Permission names declared by the plugins booted in this process, and
+     * those that the installed ones brought, even while they are disabled.
      *
      * @return string[]
      */
     public function getRegisteredPermissions(): array
     {
-        return array_values(array_unique($this->registeredPermissions));
+        return array_values(array_unique(array_merge(
+            ...array_values($this->registeredPermissions),
+            ...array_values($this->readData('.permissions.json')),
+        )));
     }
 
     public function readManifest(string $pluginPath): array
@@ -248,18 +619,22 @@ class PluginManager
         return $manifest;
     }
 
-    protected function resolveDependencies(PluginInterface $plugin): void
+    /**
+     * @return array<string, mixed>
+     */
+    protected function manifestOf(string $id): array
     {
-        foreach ($plugin->getDependencies() as $dep => $constraint) {
-            if (! $this->hasPlugin($dep)) {
-                throw new PluginException(
-                    "Plugin [{$plugin->getId()}] requires [$dep] which is not loaded."
-                );
-            }
+        try {
+            return $this->readManifest(storage_path("plugins/$id"));
+        } catch (PluginException) {
+            return [];
         }
     }
 
-    protected function sanitizeId(string $id): string
+    /**
+     * The name of the folder of a plugin, and its identifier for the panel.
+     */
+    public function sanitizeId(string $id): string
     {
         return str_replace('/', '-', preg_replace('/[^a-z0-9\/\-]/', '', $id));
     }

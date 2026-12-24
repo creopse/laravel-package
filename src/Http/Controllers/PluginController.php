@@ -7,6 +7,7 @@ use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Exceptions\PluginException;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\PluginManager;
+use Creopse\Creopse\Services\PluginInstaller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -22,7 +23,7 @@ class PluginController extends Controller
         'framework', 'modules', 'styles', 'needs',
     ];
 
-    public function __construct(protected PluginManager $manager) {}
+    public function __construct(protected PluginManager $manager, protected PluginInstaller $installer) {}
 
     /**
      * List all installed plugins using backend plugin.json metadata.
@@ -45,7 +46,7 @@ class PluginController extends Controller
 
         return $this->sendResponse(
             collect($this->installed())
-                ->filter(fn (array $plugin) => $plugin['active'] && $plugin['hasFrontend'])
+                ->filter(fn (array $plugin) => $plugin['active'] && $plugin['hasFrontend'] && ! $plugin['error'])
                 ->map(fn (array $plugin) => array_filter(
                     $plugin,
                     fn (string $field) => in_array($field, self::PANEL_FIELDS, true),
@@ -61,14 +62,16 @@ class PluginController extends Controller
     private function installed(): array
     {
         $backendPath = storage_path('plugins');
-
-        if (! is_dir($backendPath)) {
-            mkdir($backendPath, 0755, true);
-        }
+        \File::ensureDirectoryExists($backendPath);
 
         $pluginsData = [];
 
-        foreach (array_diff(scandir($backendPath), ['..', '.', '.active.json']) as $folder) {
+        foreach (scandir($backendPath) as $folder) {
+            // The state of the plugins, and the former version of one being updated
+            if (str_starts_with($folder, '.')) {
+                continue;
+            }
+
             $pluginDir = $backendPath.DIRECTORY_SEPARATOR.$folder;
             $pluginJsonPath = $pluginDir.DIRECTORY_SEPARATOR.'plugin.json';
 
@@ -83,11 +86,12 @@ class PluginController extends Controller
             }
 
             // Sanitized id is the canonical id for all operations
-            $pluginId = $this->sanitizeId($data['id']);
+            $pluginId = $this->manager->sanitizeId($data['id']);
             $data['id'] = $pluginId;
-            $data['active'] = $this->isActive($pluginId);
+            $data['active'] = $this->manager->isActive($pluginId);
             $data['hasBackend'] = true;
             $data['hasFrontend'] = is_dir(public_path("creopse/plugins/$pluginId"));
+            $data['error'] = $this->manager->errorOf($pluginId);
             $data = $this->mergeDevManifest($data);
 
             $pluginsData[] = $data;
@@ -101,7 +105,7 @@ class PluginController extends Controller
      */
     public function show(string $pluginId): JsonResponse
     {
-        $pluginId = $this->sanitizeId($pluginId);
+        $pluginId = $this->manager->sanitizeId($pluginId);
         $pluginDir = storage_path("plugins/$pluginId");
         $pluginJsonPath = $pluginDir.DIRECTORY_SEPARATOR.'plugin.json';
 
@@ -111,9 +115,10 @@ class PluginController extends Controller
 
         $data = json_decode(file_get_contents($pluginJsonPath), true);
         $data['id'] = $pluginId;
-        $data['active'] = $this->isActive($pluginId);
+        $data['active'] = $this->manager->isActive($pluginId);
         $data['hasBackend'] = true;
         $data['hasFrontend'] = is_dir(public_path("creopse/plugins/$pluginId"));
+        $data['error'] = $this->manager->errorOf($pluginId);
         $data = $this->mergeDevManifest($data);
 
         return $this->sendResponse($data);
@@ -121,252 +126,104 @@ class PluginController extends Controller
 
     /**
      * Install a plugin from a ZIP archive.
-     * Extracts backend/ to storage/plugins/{id}/ and frontend/ to public/creopse/plugins/{id}/.
-     * Runs plugin migrations — rolls back and cleans up on failure.
+     * Its backend/ goes to storage/plugins/{id}/, and its frontend/ to public/creopse/plugins/{id}/.
      */
     public function install(Request $request): JsonResponse
     {
         $request->validate(['plugin' => 'required|file|mimes:zip']);
 
-        [$tmpPath, $manifest] = $this->extract($request);
+        return $this->withArchive($request, function (string $path, array $manifest) {
+            $pluginId = $this->manager->sanitizeId($manifest['id']);
 
-        if (! $manifest) {
-            return $this->refuseArchive();
-        }
-
-        $pluginId = $this->sanitizeId($manifest['id']);
-
-        if (is_dir(storage_path("plugins/$pluginId"))) {
-            \File::deleteDirectory($tmpPath);
-
-            return $this->sendResponse('Plugin already installed.', ResponseStatusCode::CONFLICT);
-        }
-
-        // Deploy backend
-        $backendSrc = "$tmpPath/backend";
-        if (is_dir($backendSrc)) {
-            mkdir(storage_path("plugins/$pluginId"), 0755, true);
-            \File::moveDirectory($backendSrc, storage_path("plugins/$pluginId"));
-        }
-
-        // Deploy frontend
-        $frontendSrc = "$tmpPath/frontend";
-        if (is_dir($frontendSrc)) {
-            mkdir(public_path("creopse/plugins/$pluginId"), 0755, true);
-            \File::moveDirectory($frontendSrc, public_path("creopse/plugins/$pluginId"));
-        }
-
-        // Deploy plugin.json (merged manifest) to backend folder
-        $pluginJsonPath = "$tmpPath/plugin.json";
-        if (file_exists($pluginJsonPath)) {
-            copy($pluginJsonPath, storage_path("plugins/$pluginId/plugin.json"));
-        }
-
-        \File::deleteDirectory($tmpPath);
-
-        // Run migrations
-        $migrationsPath = storage_path("plugins/$pluginId/database/migrations");
-
-        try {
-            if (is_dir($migrationsPath)) {
-                $this->runPluginMigrations($migrationsPath);
+            if (is_dir($this->installer->backendPath($pluginId))) {
+                return $this->sendResponse('Plugin already installed.', ResponseStatusCode::CONFLICT);
             }
 
-            // $this->activate($pluginId);
-            $this->manager->loadFromPath(storage_path("plugins/$pluginId"));
-        } catch (\Throwable $e) {
-            report($e);
+            $this->installer->install($pluginId, $path);
 
-            if (is_dir($migrationsPath)) {
-                $this->rollbackPluginMigrations($migrationsPath);
-            }
-
-            $this->removeFolder(storage_path("plugins/$pluginId"));
-            $this->removeFolder(public_path("creopse/plugins/$pluginId"));
-
-            return $e instanceof PluginException
-                ? $this->refuseArchive($e->getMessage())
-                : $this->sendResponse('Migration failed: '.$e->getMessage(), ResponseStatusCode::INTERNAL_SERVER_ERROR);
-        }
-
-        return $this->sendResponse([
-            'status' => 'installed',
-            'id' => $pluginId,
-            'version' => $manifest['version'],
-        ]);
+            return $this->sendResponse(['status' => 'installed', 'id' => $pluginId, 'version' => $manifest['version']]);
+        });
     }
 
     /**
-     * Update an existing plugin from a new ZIP archive.
-     * Replaces both backend and frontend in place.
+     * Update an existing plugin from a new ZIP archive. A disabled plugin stays so.
      */
     public function update(Request $request, string $pluginId): JsonResponse
     {
         $request->validate(['plugin' => 'required|file|mimes:zip']);
 
-        $pluginId = $this->sanitizeId($pluginId);
+        $pluginId = $this->manager->sanitizeId($pluginId);
 
-        if (! is_dir(storage_path("plugins/$pluginId"))) {
+        if (! is_dir($this->installer->backendPath($pluginId))) {
             return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
 
-        [$tmpPath, $manifest] = $this->extract($request);
-
-        if (! $manifest) {
-            return $this->refuseArchive();
-        }
-
-        if ($this->sanitizeId($manifest['id']) !== $pluginId) {
-            \File::deleteDirectory($tmpPath);
-
-            return $this->sendResponse(
-                ['id' => $manifest['id']],
-                ResponseStatusCode::UNPROCESSABLE_ENTITY,
-                'The archive is the one of another plugin',
-                ResponseErrorCode::PLUGIN_OTHER,
-            );
-        }
-
-        $backendSrc = "$tmpPath/backend";
-        $backendDest = storage_path("plugins/$pluginId");
-        $frontendSrc = "$tmpPath/frontend";
-        $frontendDest = public_path("creopse/plugins/$pluginId");
-        $backendBackup = storage_path("plugins/{$pluginId}_backup");
-        $frontendBackup = public_path("creopse/plugins/{$pluginId}_backup");
-
-        // Back up existing versions before replacing
-        if (is_dir($backendDest)) {
-            \File::copyDirectory($backendDest, $backendBackup);
-        }
-        if (is_dir($frontendDest)) {
-            \File::copyDirectory($frontendDest, $frontendBackup);
-        }
-
-        // Replace backend
-        if (is_dir($backendSrc)) {
-            $this->removeFolder($backendDest);
-            \File::moveDirectory($backendSrc, $backendDest);
-        }
-
-        // Replace frontend
-        if (is_dir($frontendSrc)) {
-            $this->removeFolder($frontendDest);
-            \File::moveDirectory($frontendSrc, $frontendDest);
-        }
-
-        // Replace plugin.json (merged manifest)
-        $pluginJsonPath = "$tmpPath/plugin.json";
-        if (file_exists($pluginJsonPath)) {
-            copy($pluginJsonPath, storage_path("plugins/$pluginId/plugin.json"));
-        }
-
-        \File::deleteDirectory($tmpPath);
-
-        // Run migrations — restore backup on failure
-        $migrationsPath = storage_path("plugins/$pluginId/database/migrations");
-
-        try {
-            if (is_dir($migrationsPath)) {
-                $this->runPluginMigrations($migrationsPath);
+        return $this->withArchive($request, function (string $path, array $manifest) use ($pluginId) {
+            if ($this->manager->sanitizeId($manifest['id']) !== $pluginId) {
+                throw new PluginException(
+                    'The archive is the one of another plugin',
+                    ResponseErrorCode::PLUGIN_OTHER,
+                    ['id' => $manifest['id']],
+                );
             }
 
-            $this->manager->loadFromPath(storage_path("plugins/$pluginId"));
-        } catch (\Throwable $e) {
-            report($e);
-
-            $this->removeFolder($backendDest);
-            $this->removeFolder($frontendDest);
-            if (is_dir($backendBackup)) {
-                \File::moveDirectory($backendBackup, $backendDest);
+            if ($this->manager->isActive($pluginId)) {
+                $this->manager->checkDependencies($manifest);
+                $this->manager->checkDependents($pluginId, $manifest['version']);
             }
-            if (is_dir($frontendBackup)) {
-                \File::moveDirectory($frontendBackup, $frontendDest);
-            }
-            \File::deleteDirectory($backendBackup);
-            \File::deleteDirectory($frontendBackup);
 
-            return $e instanceof PluginException
-                ? $this->refuseArchive($e->getMessage())
-                : $this->sendResponse('Migration failed: '.$e->getMessage(), ResponseStatusCode::INTERNAL_SERVER_ERROR);
-        }
+            $this->installer->update($pluginId, $path);
 
-        // Clean up backups after successful update
-        \File::deleteDirectory($backendBackup);
-        \File::deleteDirectory($frontendBackup);
-
-        $this->activate($pluginId);
-
-        return $this->sendResponse([
-            'status' => 'updated',
-            'id' => $pluginId,
-            'version' => $manifest['version'],
-        ]);
+            return $this->sendResponse(['status' => 'updated', 'id' => $pluginId, 'version' => $manifest['version']]);
+        });
     }
 
     /**
-     * The folder of a plugin being written is often a link to its sources, which stay.
-     */
-    private function removeFolder(string $path): void
-    {
-        is_link($path) ? unlink($path) : \File::deleteDirectory($path);
-    }
-
-    /**
-     * Uninstall a plugin.
-     * Rolls back all plugin migrations before removing files.
+     * Uninstall a plugin, with its tables and its permissions.
      */
     public function uninstall(string $pluginId): JsonResponse
     {
-        $pluginId = $this->sanitizeId($pluginId);
-        $backendPath = storage_path("plugins/$pluginId");
-        $frontendPath = public_path("creopse/plugins/$pluginId");
+        $pluginId = $this->manager->sanitizeId($pluginId);
 
-        if (! is_dir($backendPath)) {
+        if (! is_dir($this->installer->backendPath($pluginId))) {
             return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
 
-        // Rollback all plugin migrations before touching the files
-        $migrationsPath = "$backendPath/database/migrations";
+        return $this->attempt(function () use ($pluginId) {
+            $this->manager->checkDependents($pluginId);
+            $this->installer->uninstall($pluginId);
 
-        if (is_dir($migrationsPath)) {
-            try {
-                $this->rollbackPluginMigrations($migrationsPath);
-            } catch (\Throwable $e) {
-                return $this->sendResponse('Migration rollback failed: '.$e->getMessage(), ResponseStatusCode::INTERNAL_SERVER_ERROR);
-            }
-        }
-
-        $this->removeFolder($backendPath);
-        if (is_dir($frontendPath)) {
-            $this->removeFolder($frontendPath);
-        }
-
-        $this->deactivate($pluginId);
-
-        return $this->sendResponse([
-            'status' => 'uninstalled',
-            'id' => $pluginId,
-        ]);
+            return $this->sendResponse(['status' => 'uninstalled', 'id' => $pluginId]);
+        });
     }
 
     /**
-     * Enable a plugin without reinstalling it.
+     * Enable a plugin without reinstalling it, once sure that it can run.
      */
     public function enable(string $pluginId): JsonResponse
     {
-        $pluginId = $this->sanitizeId($pluginId);
+        $pluginId = $this->manager->sanitizeId($pluginId);
+        $path = $this->installer->backendPath($pluginId);
 
-        if (! is_dir(storage_path("plugins/$pluginId"))) {
+        if (! is_dir($path)) {
             return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
 
-        if ($this->isActive($pluginId)) {
+        if ($this->manager->isActive($pluginId)) {
             return $this->sendResponse('Plugin already enabled.', ResponseStatusCode::CONFLICT);
         }
 
-        $this->activate($pluginId);
+        return $this->attempt(function () use ($pluginId, $path) {
+            $manifest = $this->manager->readManifest($path);
+            $this->manager->checkCoreVersion($manifest);
+            $this->manager->checkDependencies($manifest);
+            $this->manager->checkDependencies($manifest, $this->installer->tryOut($pluginId, stays: true));
 
-        return $this->sendResponse(['status' => 'enabled', 'id' => $pluginId]);
+            $this->manager->setActive($pluginId, true);
+            $this->installer->refresh();
+
+            return $this->sendResponse(['status' => 'enabled', 'id' => $pluginId]);
+        });
     }
 
     /**
@@ -374,50 +231,56 @@ class PluginController extends Controller
      */
     public function disable(string $pluginId): JsonResponse
     {
-        $pluginId = $this->sanitizeId($pluginId);
+        $pluginId = $this->manager->sanitizeId($pluginId);
 
-        if (! $this->isActive($pluginId)) {
+        if (! $this->manager->isActive($pluginId)) {
             return $this->sendResponse('Plugin already disabled.', ResponseStatusCode::CONFLICT);
         }
 
-        $this->deactivate($pluginId);
+        return $this->attempt(function () use ($pluginId) {
+            $this->manager->checkDependents($pluginId);
+            $this->manager->setActive($pluginId, false);
+            $this->installer->refresh();
 
-        return $this->sendResponse(['status' => 'disabled', 'id' => $pluginId]);
+            return $this->sendResponse(['status' => 'disabled', 'id' => $pluginId]);
+        });
     }
 
     /**
-     * @return array{0: string, 1: ?array<string, mixed>} the folder, and no manifest when the archive is not a plugin
+     * @param  callable(string, array<string, mixed>): JsonResponse  $action
      */
-    private function extract(Request $request): array
+    private function withArchive(Request $request, callable $action): JsonResponse
     {
-        $path = storage_path('tmp/plugin_'.uniqid());
-        $archive = new \ZipArchive;
+        return $this->attempt(function () use ($request, $action) {
+            [$path, $manifest] = $this->installer->open($request->file('plugin'));
 
-        if ($archive->open($request->file('plugin')->getPathname()) !== true) {
-            return [$path, null];
-        }
-
-        $archive->extractTo($path);
-        $archive->close();
-
-        try {
-            $manifest = $this->manager->readManifest($path);
-
-            if ($this->sanitizeId($manifest['id']) !== '' && is_dir("$path/backend")) {
-                return [$path, $manifest];
+            try {
+                return $action($path, $manifest);
+            } finally {
+                \File::deleteDirectory($path);
             }
-        } catch (PluginException) {
-            // Said by the answer
-        }
-
-        \File::deleteDirectory($path);
-
-        return [$path, null];
+        });
     }
 
-    private function refuseArchive(string $message = 'The archive is not a plugin'): JsonResponse
+    /**
+     * @param  callable(): JsonResponse  $action
+     */
+    private function attempt(callable $action): JsonResponse
     {
-        return $this->sendResponse(null, ResponseStatusCode::UNPROCESSABLE_ENTITY, $message, ResponseErrorCode::PLUGIN_INVALID);
+        try {
+            return $action();
+        } catch (PluginException $e) {
+            if ($e->getPrevious()) {
+                report($e);
+            }
+
+            return $this->sendResponse(
+                $e->data,
+                $e->errorCode === ResponseErrorCode::PLUGIN_MIGRATION_FAILED ? ResponseStatusCode::INTERNAL_SERVER_ERROR : ResponseStatusCode::UNPROCESSABLE_ENTITY,
+                $e->getMessage(),
+                $e->errorCode,
+            );
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -460,91 +323,5 @@ class PluginController extends Controller
         $data = Arr::except($data, ['pages', 'navIcon', 'indexPageName', 'dashboard', 'settings', 'mode', 'development', 'framework', 'modules', 'styles', 'needs']);
 
         return ['hasFrontend' => true] + $data + $manifest;
-    }
-
-    // -------------------------------------------------------------------------
-    // Migration helpers
-    // -------------------------------------------------------------------------
-
-    protected function runPluginMigrations(string $migrationsPath): void
-    {
-        \Artisan::call('migrate', [
-            '--path' => $this->relativeMigrationsPath($migrationsPath),
-            '--force' => true,
-        ]);
-    }
-
-    /**
-     * Undo every migration of the plugin that ran, and only these. `migrate:rollback`
-     * looks at the last ones of the whole site: it left the tables of a plugin
-     * as soon as something else had been installed after it.
-     */
-    protected function rollbackPluginMigrations(string $migrationsPath): void
-    {
-        $migrator = app('migrator');
-
-        if ($migrator->repositoryExists()) {
-            $migrator->reset([$migrationsPath]);
-        }
-    }
-
-    /**
-     * Artisan expects a path relative to the Laravel base path.
-     */
-    protected function relativeMigrationsPath(string $absolutePath): string
-    {
-        return str_replace(base_path().DIRECTORY_SEPARATOR, '', $absolutePath);
-    }
-
-    // -------------------------------------------------------------------------
-    // Active state helpers
-    // -------------------------------------------------------------------------
-
-    /**
-     * Active state is persisted in storage/plugins/.active.json —
-     * a simple map of plugin id => bool, readable without booting the plugin.
-     */
-    protected function getActiveState(): array
-    {
-        $path = storage_path('plugins/.active.json');
-        if (! file_exists($path)) {
-            return [];
-        }
-
-        return json_decode(file_get_contents($path), true) ?? [];
-    }
-
-    protected function saveActiveState(array $state): void
-    {
-        if (! is_dir(storage_path('plugins'))) {
-            mkdir(storage_path('plugins'), 0755, true);
-        }
-        file_put_contents(storage_path('plugins/.active.json'), json_encode($state, JSON_PRETTY_PRINT));
-    }
-
-    protected function isActive(string $pluginId): bool
-    {
-        return $this->getActiveState()[$pluginId] ?? false;
-    }
-
-    protected function activate(string $pluginId): void
-    {
-        $state = $this->getActiveState();
-        $state[$pluginId] = true;
-        $this->saveActiveState($state);
-    }
-
-    protected function deactivate(string $pluginId): void
-    {
-        $state = $this->getActiveState();
-        $state[$pluginId] = false;
-        $this->saveActiveState($state);
-    }
-
-    // -------------------------------------------------------------------------
-
-    protected function sanitizeId(string $id): string
-    {
-        return str_replace('/', '-', preg_replace('/[^a-z0-9\/\-]/', '', $id));
     }
 }
