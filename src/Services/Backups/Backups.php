@@ -20,7 +20,7 @@ use Throwable;
 use ZipArchive;
 
 /**
- * The backups of the site: a zip file with the database and the media.
+ * The backups of the site: a zip file with the database, the plugins and the media.
  *
  * The files are the only record of the backups. A table would itself be
  * replaced by the first restore, and would not know a file brought back.
@@ -44,6 +44,9 @@ class Backups
     private const FOLDER = 'backups';
 
     private const FORMAT = 1;
+
+    /** Which plugins run, and the permissions they brought */
+    private const PLUGIN_STATES = ['.active.json', '.permissions.json'];
 
     /** Already compressed: compressing them again takes long and gains nothing */
     private const COMPRESSED = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'mp4', 'webm', 'mov', 'mp3', 'm4a', 'ogg', 'zip', 'gz', 'rar', '7z', 'pdf', 'docx', 'xlsx', 'pptx', 'woff', 'woff2'];
@@ -379,6 +382,66 @@ class Backups
     }
 
     /**
+     * Put the plugins back as they were. Those installed since stay, with their tables
+     * emptied by the restore, and so does the folder of a plugin being written.
+     *
+     * @return int how many
+     */
+    public function restorePlugins(ZipArchive $zip): int
+    {
+        $plugins = [];
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+
+            if (preg_match('#^plugins/([a-z0-9][a-z0-9-]*)/(backend|frontend)/(?!.*(?:^|/)\.\.(?:/|$))[^\\\\]*[^/\\\\]$#D', $name, $parts) === 1) {
+                $plugins[$parts[1]][$parts[2]][] = $name;
+            }
+        }
+
+        $restored = 0;
+
+        foreach ($plugins as $id => $parts) {
+            if (is_link(storage_path("plugins/{$id}"))) {
+                continue;
+            }
+
+            foreach (['backend' => storage_path('plugins'), 'frontend' => public_path('creopse/plugins')] as $part => $folder) {
+                // Written next to the present one, then put in its place in one go
+                $new = "{$folder}/.restore-{$id}";
+                File::deleteDirectory($new);
+
+                foreach ($parts[$part] ?? [] as $name) {
+                    $file = $new.'/'.Str::after($name, "plugins/{$id}/{$part}/");
+                    File::ensureDirectoryExists(dirname($file));
+                    $this->copy($zip->getStream($name) ?: null, $file);
+                }
+
+                File::deleteDirectory("{$folder}/{$id}");
+
+                if (is_dir($new) && ! rename($new, "{$folder}/{$id}")) {
+                    throw new BackupException(BackupException::FAILED, "The plugin {$id} could not be put back");
+                }
+            }
+
+            $restored++;
+        }
+
+        foreach (self::PLUGIN_STATES as $file) {
+            $state = json_decode((string) $zip->getFromName("plugins/{$file}"), true);
+
+            if (is_array($state)) {
+                $path = storage_path("plugins/{$file}");
+                $current = is_file($path) ? json_decode((string) file_get_contents($path), true) ?? [] : [];
+                File::ensureDirectoryExists(dirname($path));
+                File::replace($path, (string) json_encode($state + $current, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            }
+        }
+
+        return $restored;
+    }
+
+    /**
      * Delete what an interrupted backup or a restore left.
      */
     public function clean(): void
@@ -403,12 +466,53 @@ class Backups
         }
 
         // A full disk would stop the site itself
-        $needed = 2 * $this->database->size() + ($media ? $this->mediaSize() : 0) + 50 * 1024 * 1024;
+        $needed = 2 * $this->database->size() + ($media ? $this->mediaSize() : 0) + $this->pluginSize() + 50 * 1024 * 1024;
         $free = $this->freeSpace();
 
         if ($free !== null && $free < $needed) {
             throw new BackupException(BackupException::NO_SPACE, 'There is not enough free space on the server');
         }
+    }
+
+    /**
+     * Not those being written, whose folder is a link to their sources.
+     *
+     * @return iterable<string, string> the place of each file, by its path in the backup
+     */
+    private function pluginFiles(): iterable
+    {
+        foreach (self::PLUGIN_STATES as $state) {
+            if (is_file($file = storage_path("plugins/{$state}"))) {
+                yield "plugins/{$state}" => $file;
+            }
+        }
+
+        foreach (glob(storage_path('plugins/*/plugin.json')) ?: [] as $manifest) {
+            $id = basename(dirname($manifest));
+
+            if (is_link(dirname($manifest))) {
+                continue;
+            }
+
+            foreach (['backend' => dirname($manifest), 'frontend' => public_path("creopse/plugins/{$id}")] as $part => $folder) {
+                foreach (is_dir($folder) ? File::allFiles($folder, true) : [] as $file) {
+                    $path = str_replace('\\', '/', $file->getRelativePathname());
+
+                    yield "plugins/{$id}/{$part}/{$path}" => $file->getPathname();
+                }
+            }
+        }
+    }
+
+    private function pluginSize(): int
+    {
+        $size = 0;
+
+        foreach ($this->pluginFiles() as $file) {
+            $size += (int) filesize($file);
+        }
+
+        return $size;
     }
 
     private function build(bool $media, string $origin): string
@@ -435,6 +539,11 @@ class Backups
             'media' => $media,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
         $zip->addFile($sql, 'database.sql');
+
+        // Their tables are of no use without them
+        foreach ($this->pluginFiles() as $path => $source) {
+            $zip->addFile($source, $path);
+        }
 
         if ($media) {
             foreach ($this->mediaFiles() as $path => $item) {

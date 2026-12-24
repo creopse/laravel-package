@@ -11,6 +11,7 @@ use Creopse\Creopse\Models\Menu;
 use Creopse\Creopse\Models\NewsArticle;
 use Creopse\Creopse\Models\Page;
 use Creopse\Creopse\Models\User;
+use Creopse\Creopse\PluginManager;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -37,6 +38,8 @@ class GlobalSearch
 
     private string $text = '';
 
+    public function __construct(private readonly PluginManager $plugins) {}
+
     /**
      * Each part is empty for a user who cannot read that content.
      *
@@ -62,6 +65,8 @@ class GlobalSearch
             'menus' => $content ? $this->titled(Menu::query()) : [],
             'media' => $can(PermissionList::VIEW_MEDIA) ? $this->media() : [],
             'users' => $can(PermissionList::VIEW_USERS) ? $this->users() : [],
+            // Each one checks what the user can read
+            'plugins' => $this->words !== [] ? $this->plugins->search($query, $user, self::LIMIT) : [],
         ];
     }
 

@@ -62,7 +62,8 @@ class ContentHistory
     public function track(string $type, int|string $key, Closure $change, ?ContentVersion $restored = null): mixed
     {
         if ($this->limit() < 1) {
-            return $change();
+            // All at once here too: what follows the contents is told once it is over
+            return DB::transaction(fn () => $change());
         }
 
         return DB::transaction(function () use ($type, $key, $change, $restored) {

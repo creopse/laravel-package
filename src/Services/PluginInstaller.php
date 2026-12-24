@@ -6,9 +6,9 @@ use Creopse\Creopse\Contracts\PluginInterface;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Exceptions\PluginException;
 use Creopse\Creopse\PluginManager;
+use Creopse\Creopse\Support\PluginManifest;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\Finder;
@@ -21,7 +21,11 @@ class PluginInstaller
 {
     protected bool $unfinished = false;
 
-    public function __construct(protected PluginManager $manager, protected Application $app) {}
+    public function __construct(
+        protected PluginManager $manager,
+        protected PluginSettings $settings,
+        protected Application $app,
+    ) {}
 
     public function backendPath(string $id): string
     {
@@ -40,12 +44,12 @@ class PluginInstaller
      *
      * @throws PluginException
      */
-    public function open(UploadedFile $file): array
+    public function open(string $file): array
     {
         $path = storage_path('tmp/plugin_'.uniqid());
         $archive = new \ZipArchive;
 
-        if ($archive->open($file->getPathname()) !== true) {
+        if ($archive->open($file) !== true) {
             throw new PluginException('The archive is not a plugin');
         }
 
@@ -62,6 +66,7 @@ class PluginInstaller
                 throw new PluginException('The archive is not a plugin');
             }
 
+            $this->checkManifest($manifest);
             $this->manager->checkCoreVersion($manifest);
             $this->checkSyntax("$path/backend");
 
@@ -77,17 +82,35 @@ class PluginInstaller
     }
 
     /**
+     * @param  array<string, mixed>  $manifest
+     *
+     * @throws PluginException
+     */
+    public function checkManifest(array $manifest): void
+    {
+        if ($errors = PluginManifest::errors($manifest)) {
+            $message = 'plugin.json: '.implode(' ', $errors);
+
+            throw new PluginException($message, ResponseErrorCode::PLUGIN_BROKEN, ['message' => $message]);
+        }
+    }
+
+    /**
      * @throws PluginException
      */
     public function install(string $id, string $source): void
     {
+        $batch = $this->nextBatch();
+
         $this->orUndo(function () use ($id, $source) {
             $this->replace($id, $source);
             $this->migrate($id);
             $this->tryOut($id);
-        }, function () use ($id) {
+        }, function () use ($id, $batch) {
             try {
-                $this->undoMigrations($id);
+                // Only what was just done: the plugin may find the data that a former
+                // installation left
+                $this->undoBatch($id, $batch);
             } finally {
                 $this->remove($this->backendPath($id));
                 $this->remove($this->frontendPath($id));
@@ -127,9 +150,7 @@ class PluginInstaller
         }, function () use ($id, $folders, $had, $batch) {
             try {
                 // With the files of the new version, the only ones that know them
-                if ($batch !== null) {
-                    $this->app->make('migrator')->rollback([$this->migrationsPath($id)], ['batch' => $batch]);
-                }
+                $this->undoBatch($id, $batch);
             } finally {
                 foreach ($folders as $folder => $backup) {
                     if (file_exists($backup)) {
@@ -176,16 +197,91 @@ class PluginInstaller
     }
 
     /**
+     * Make a plugin run, once sure that it can.
+     *
      * @throws PluginException
      */
-    public function uninstall(string $id): void
+    public function enable(string $id): void
     {
-        $this->undoMigrations($id);
+        $manifest = $this->manager->readManifest($this->backendPath($id));
+        $this->manager->checkCoreVersion($manifest);
+        $this->manager->checkDependencies($manifest);
+        $this->manager->checkDependencies($manifest, $this->tryOut($id, stays: true));
+
+        // Its files may have changed without an update: a copy, a restored backup, a link
+        $batch = $this->nextBatch();
+        $this->orUndo(fn () => $this->migrate($id), fn () => $this->undoBatch($id, $batch));
+
+        $this->manager->setActive($id, true);
+        $this->refresh();
+    }
+
+    /**
+     * @param  bool  $force  even when other plugins need it
+     *
+     * @throws PluginException
+     */
+    public function disable(string $id, bool $force = false): void
+    {
+        $force || $this->manager->checkDependents($id);
+
+        $this->manager->setActive($id, false);
+        $this->refresh();
+    }
+
+    /**
+     * Use the folder of a plugin being written as if it was installed.
+     *
+     * @return string its identifier
+     *
+     * @throws PluginException
+     */
+    public function link(string $folder): string
+    {
+        $manifest = $this->manager->readManifest($folder);
+        $this->checkManifest($manifest);
+        $id = $this->manager->sanitizeId($manifest['id']);
+
+        foreach ([$this->backendPath($id) => $folder, $this->frontendPath($id) => "$folder/frontend"] as $link => $target) {
+            if (is_link($link)) {
+                unlink($link);
+            } elseif (file_exists($link)) {
+                throw new PluginException("The plugin [$id] is installed. Uninstall it first, with --keep-data to keep what it stored.");
+            }
+
+            File::ensureDirectoryExists(dirname($link));
+
+            // The second one leads nowhere until the panel part is built
+            if (! @symlink($target, $link)) {
+                throw new PluginException("Could not make the link [$link].");
+            }
+        }
+
+        return $id;
+    }
+
+    /**
+     * @param  bool  $keepData  leave its tables, its settings and its permissions, for the
+     *                          next time it is installed
+     *
+     * @throws PluginException
+     */
+    public function uninstall(string $id, bool $keepData = false, bool $force = false): void
+    {
+        $force || $this->manager->checkDependents($id);
+
+        if (! $keepData) {
+            $this->undoMigrations($id);
+        }
 
         // Before the files go: another request must not look for them
         $this->manager->setActive($id, false);
         $this->manager->forgetError($id);
-        $this->manager->removePermissions($id);
+
+        if (! $keepData) {
+            $this->manager->removePermissions($id);
+            $this->settings->forget($id);
+        }
 
         $this->remove($this->backendPath($id));
         $this->remove($this->frontendPath($id));
@@ -321,6 +417,19 @@ class PluginInstaller
                 ResponseErrorCode::PLUGIN_MIGRATION_FAILED,
                 previous: $e,
             );
+        }
+    }
+
+    /**
+     * Undo the migrations that a step just ran. Without a batch, nothing had ever run
+     * on this site.
+     */
+    protected function undoBatch(string $id, ?int $batch): void
+    {
+        if ($batch === null) {
+            $this->undoMigrations($id);
+        } elseif (is_dir($this->migrationsPath($id))) {
+            $this->app->make('migrator')->rollback([$this->migrationsPath($id)], ['batch' => $batch]);
         }
     }
 
