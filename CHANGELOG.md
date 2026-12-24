@@ -24,6 +24,10 @@ No migration is added, and the files and the components of the site do not chang
 - `creopse/THIRD-PARTY-NOTICES.txt` lists the libraries that the panel contains, with their licences.
 - New sites come with the CLI 0.0.20, whose `creopse plugin create` starts a plugin.
 
+### Fixed
+
+- **A new site no longer goes back to 0.3.** The files given to a new site still asked for Creopse `^0.3`, so that installing 0.4.0 ended on 0.3.1. On a site installed so, `composer require "creopse/creopse:^0.5" -W` then `php artisan creopse:update` put it right.
+
 ## 0.4.0
 
 The plugins, from end to end: how to write one, what it can do, and how to manage it.
