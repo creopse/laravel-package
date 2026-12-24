@@ -8,6 +8,7 @@ use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Notifications\ConfirmNewsletterEmail;
 use Creopse\Creopse\Services\NewsletterConfirmation;
 use Creopse\Creopse\Services\NewsletterSender;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 
@@ -140,4 +141,16 @@ it('trusts those who manage the newsletter', function () {
 
     expect(NewsletterEmail::subscribed()->count())->toBe(2);
     Notification::assertNothingSent();
+});
+
+it('does not subscribe an unconfirmed address when the migration is undone', function () {
+    ($this->subscribe)('waiting@example.com');
+    NewsletterEmail::create(['email' => 'known@example.com']);
+
+    $migration = require __DIR__.'/../../database/migrations/2026_12_24_100000_add_comment_approval_and_newsletter_confirmation.php';
+    $migration->down();
+    $left = DB::table('newsletter_emails')->whereNull('unsubscribed_at')->pluck('email')->all();
+    $migration->up();
+
+    expect($left)->toBe(['known@example.com']);
 });

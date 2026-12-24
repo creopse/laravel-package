@@ -43,6 +43,13 @@ return new class extends Migration
             $table->dropColumn('reviewed_at');
         });
 
+        // Without these columns every address that has not left counts as
+        // subscribed: those that never confirmed must not start to receive
+        DB::table('newsletter_emails')
+            ->whereNotNull('confirmation_sent_at')
+            ->whereNull('unsubscribed_at')
+            ->update(['unsubscribed_at' => now()]);
+
         Schema::table('newsletter_emails', function (Blueprint $table) {
             $table->dropColumn(['confirmation_sent_at', 'confirmed_at']);
         });
