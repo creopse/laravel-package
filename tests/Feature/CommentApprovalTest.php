@@ -69,6 +69,9 @@ it('no longer counts a comment that a moderator has hidden', function () {
 
     expect($this->getJson('/api/news-comments?pageSize=5&status=awaiting')->json('data.comments.*.content'))->toBe(['Still waiting'])
         ->and($this->getJson('/api/pending-content')->json('data.comments'))->toMatchArray(['total' => 1, 'toApprove' => true]);
+
+    // Left hidden on purpose
+    $this->putJson("/api/news-comments/{$waiting->id}", ['isActive' => false])->assertJsonPath('data.isAwaitingApproval', false);
 });
 
 it('tells moderators that the comment waits for them', function () {

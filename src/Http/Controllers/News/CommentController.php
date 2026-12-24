@@ -120,7 +120,14 @@ class CommentController extends Controller
         // SEC-10: author_id must never be mass-assignable here - open
         // assignment let any authenticated caller reassign an existing
         // comment's authorship to impersonate someone else.
-        $newsComment->update($request->only(['name', 'email', 'content', 'is_active', 'article_id']));
+        $newsComment->fill($request->only(['name', 'email', 'content', 'is_active', 'article_id']));
+
+        // Also when a moderator decides to leave it hidden
+        if ($request->has('is_active')) {
+            $newsComment->reviewed_at = now();
+        }
+
+        $newsComment->save();
 
         return $this->sendResponse(
             new CommentResource($newsComment),
