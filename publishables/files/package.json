@@ -46,7 +46,7 @@
     "dependencies": {
         "@creopse/cli": "^0.0.20",
         "@creopse/utils": "^0.5.1",
-        "@creopse/vue": "^0.0.86",
+        "@creopse/vue": "^0.0.87",
         "@inertiajs/vite": "^3.4.0",
         "@inertiajs/vue3": "^3.4.0",
         "@noble/ciphers": "^2.2.0",

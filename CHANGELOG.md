@@ -1,8 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
-Two migrations are added: run `php artisan creopse:update`, or `php artisan migrate`.
+The comments and the newsletter checked before they count, and many repairs of the panel.
+
+```bash
+composer require "creopse/creopse:^0.6" -W
+php artisan creopse:update
+```
+
+Two migrations are added, and `creopse:update` runs them. The files and the components of the site do not change.
+
+### Check after upgrading
+
+- A site already in use goes on as before: the approval of the comments and the confirmation of the newsletter addresses are off. Turn them on in the settings of the panel, under "Comments and newsletter".
+- The panel no longer reads the old `.xls` files. See "Changed".
 
 ### Added
 
@@ -24,6 +36,14 @@ Two migrations are added: run `php artisan creopse:update`, or `php artisan migr
 - The import of a `.csv` file keeps the + of a phone number and the accents of a file saved by Excel. A file that cannot be read says so.
 - A plugin that cannot start wrote the same error in the log at every request. It is written once a day, or at once when the plugin changes. A disabled plugin no longer writes any.
 - The list of plugins of the panel shows a plugin whose `plugin.json` cannot be read, with the reason. It was left out.
+
+- **The raw data editor of the panel shows again.** Since 0.5.0, it was empty everywhere: in the visual editor, the items, the data structures and the settings of a section.
+- The "Parameters" of an ad identifier show even when it has none yet.
+- The main menu of the panel no longer stays open over the page on a phone or a tablet.
+- In the text editor in dark theme, a text on a background of its own is readable.
+- The layout of a page warns before the changes are lost.
+- A signed-out visitor who opens the page of a plugin goes to the login page, not to an error.
+- On a phone, a window is never wider than the screen, the name of a chosen video, audio or document shows, and the visual editor names the page, changes it from its menu and opens its panels in full width.
 
 ## 0.5.0
 

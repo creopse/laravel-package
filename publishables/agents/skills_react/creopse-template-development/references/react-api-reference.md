@@ -71,7 +71,7 @@ Access to news articles, categories, tags, and comments. Returns:
 | `loadArticlesCountByStatus` | `(status: NewsArticleStatus) => Promise<number>` | Article count by status. |
 | `loadArticlesCountByAuthor` | `(id: number) => Promise<number>` | Article count by author. |
 | `loadComments` | `(params: CommentsQueryParams) => Promise<PaginatedComments>` | Paginated comments (`/news-comments?...`). |
-| `addComment` | `(comment: NewsCommentModel, successCallback?: () => void, errorCallback?: (errorData: any) => void) => Promise<Response<any>>` | `POST /news-comments`. |
+| `addComment` | `(comment: NewsCommentModel, successCallback?: () => void, errorCallback?: (errorData: any) => void) => Promise<Response<any>>` | `POST /news-comments`. `result.data.isAwaitingApproval` is `true` when the comment waits for an approval. |
 
 ### `useVideo`
 
@@ -191,7 +191,7 @@ Newsletter subscription by email or phone. Returns:
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `subscribeEmail` | `(email: string, successCallback?: () => void, errorCallback?: (errorData: any) => void) => Promise<void>` | `POST newsletter/emails`. |
+| `subscribeEmail` | `(email: string, successCallback?: (result: { needsConfirmation: boolean }) => void, errorCallback?: (errorData: any) => void) => Promise<void>` | `POST newsletter/emails`. The success callback gets `{ needsConfirmation }`: when `true`, the visitor still has to use the link sent by email, so say it in the form. |
 | `subscribePhone` | `(phone: string, successCallback?: () => void, errorCallback?: (errorData: any) => void) => Promise<void>` | `POST newsletter/phones` (spaces stripped). |
 | `isLoading` | `boolean` | `true` during a request. |
 
