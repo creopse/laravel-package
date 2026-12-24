@@ -3,6 +3,7 @@
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Http\Controllers\PluginController;
 use Illuminate\Support\Facades\Route;
+use TomLerendu\LaravelConvertCaseMiddleware\ConvertResponseToCamelCase;
 
 /*
 |--------------------------------------------------------------------------
@@ -20,12 +21,13 @@ use Illuminate\Support\Facades\Route;
 // What the panel needs to show the plugins. Those who manage the content could
 // not ask for the list above, so their menu never had the pages of the plugins.
 Route::get('plugins/active', [PluginController::class, 'active'])
+    ->withoutMiddleware(ConvertResponseToCamelCase::class)
     ->middleware('auth:sanctum')
     ->name('plugins.active');
 
 Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_PLUGINS->value])->group(function () {
-    Route::get('plugins', [PluginController::class, 'index'])->name('plugins.index');
-    Route::get('plugins/{id}', [PluginController::class, 'show'])->name('plugins.show');
+    Route::get('plugins', [PluginController::class, 'index'])->withoutMiddleware(ConvertResponseToCamelCase::class)->name('plugins.index');
+    Route::get('plugins/{id}', [PluginController::class, 'show'])->withoutMiddleware(ConvertResponseToCamelCase::class)->name('plugins.show');
     Route::post('plugins/install', [PluginController::class, 'install'])->name('plugins.install');
     // PHP before 8.4 reads no file from a PUT: the panel sends a POST
     Route::match(['post', 'put'], 'plugins/{id}/update', [PluginController::class, 'update'])->name('plugins.update');

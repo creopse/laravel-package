@@ -10,6 +10,7 @@
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Models\User;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 
 it('refuses every plugin route to a guest', function (string $method, string $url) {
@@ -54,7 +55,7 @@ it('lets a caller with manage-plugins through the permission gate', function () 
 });
 
 it('gives the active plugins to those who manage the content, without the rest', function () {
-    $manifest = fn (string $id) => json_encode(['id' => $id, 'name' => $id, 'description' => '', 'version' => '1.0.0', 'entry' => 'remoteEntry.js', 'author' => 'Someone', 'secret_note' => 'x']);
+    $manifest = fn (string $id) => json_encode(['id' => $id, 'name' => $id, 'description' => '', 'version' => '1.0.0', 'framework' => 'vue', 'modules' => ['./Home' => 'assets/Home.js', './my-page' => 'assets/my-page.js'], 'styles' => ['assets/style.css'], 'needs' => ['vue' => '3.5.48', 'react/jsx-runtime' => '19.3.0', '@creopse/bridge/vue' => '0.4.0'], 'author' => 'Someone', 'secret_note' => 'x']);
 
     foreach (['shown', 'stopped'] as $id) {
         File::ensureDirectoryExists(storage_path("plugins/$id"));
@@ -75,11 +76,56 @@ it('gives the active plugins to those who manage the content, without the rest',
         Sanctum::actingAs($editor, ['*']);
         $this->getJson('/api/plugins/active')->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', 'shown')->assertJsonPath('data.0.hasFrontend', true)
+            ->assertJsonPath('data.0.framework', 'vue')->assertJsonPath('data.0.styles', ['assets/style.css'])
+            // The panel finds a file by the exact name of its module or library
+            ->assertJson(fn ($json) => $json->where('data.0.modules', ['./Home' => 'assets/Home.js', './my-page' => 'assets/my-page.js'])
+                ->where('data.0.needs', ['vue' => '3.5.48', 'react/jsx-runtime' => '19.3.0', '@creopse/bridge/vue' => '0.4.0'])->etc())
             ->assertJsonMissingPath('data.0.secretNote');
     } finally {
         foreach (['shown', 'stopped'] as $id) {
             File::deleteDirectory(storage_path("plugins/$id"));
             File::deleteDirectory(public_path("creopse/plugins/$id"));
+        }
+        File::delete(storage_path('plugins/.active.json'));
+    }
+});
+
+it('reads an active plugin under development from its server, and never waits for a stopped one', function () {
+    $write = function (string $id) {
+        File::ensureDirectoryExists(storage_path("plugins/$id"));
+        File::put(storage_path("plugins/$id/plugin.json"), json_encode([
+            'id' => $id, 'name' => 'Name of the backend', 'description' => '', 'version' => '1.0.0',
+            'frontend_dev_url' => "http://$id.test:2161/", 'mode' => 'production', 'modules' => ['./Home' => 'assets/old.js'],
+        ]));
+    };
+    $write('served');
+    $write('silent');
+    $write('stopped');
+    File::put(storage_path('plugins/.active.json'), json_encode(['served' => true, 'silent' => true]));
+
+    Http::fake([
+        'served.test:2161/@creopse/manifest.json' => Http::response([
+            'id' => 'served', 'name' => 'Name of the front', 'mode' => 'development', 'framework' => 'vue',
+            'modules' => ['./Home' => '@creopse/Home.js'], 'development' => ['port' => 2161],
+        ]),
+        'silent.test:2161/*' => Http::failedConnection(),
+    ]);
+
+    try {
+        $manager = User::factory()->create();
+        $manager->givePermissionTo(PermissionList::MANAGE_PLUGINS->value);
+        Sanctum::actingAs($manager, ['*']);
+
+        $plugins = collect($this->getJson('/api/plugins')->assertOk()->json('data'))->keyBy('id');
+
+        expect($plugins['served'])->toMatchArray([
+            'name' => 'Name of the backend', 'mode' => 'development', 'hasFrontend' => true, 'modules' => ['./Home' => '@creopse/Home.js'],
+        ])->and($plugins['silent'])->toMatchArray(['mode' => 'production', 'hasFrontend' => false, 'modules' => ['./Home' => 'assets/old.js']]);
+
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'stopped.test'));
+    } finally {
+        foreach (['served', 'silent', 'stopped'] as $id) {
+            File::deleteDirectory(storage_path("plugins/$id"));
         }
         File::delete(storage_path('plugins/.active.json'));
     }

@@ -9,14 +9,17 @@ use Creopse\Creopse\Models\User;
 use Creopse\Creopse\PluginManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 class PluginController extends Controller
 {
     // What the panel reads to load a plugin
     private const PANEL_FIELDS = [
-        'id', 'name', 'description', 'version', 'entry', 'pages', 'navIcon', 'indexPageName',
+        'id', 'name', 'description', 'version', 'pages', 'navIcon', 'indexPageName',
         'dashboard', 'settings', 'mode', 'development', 'active', 'hasBackend', 'hasFrontend',
+        // Written by the build of the plugin
+        'framework', 'modules', 'styles', 'needs',
     ];
 
     public function __construct(protected PluginManager $manager) {}
@@ -45,7 +48,7 @@ class PluginController extends Controller
                 ->filter(fn (array $plugin) => $plugin['active'] && $plugin['hasFrontend'])
                 ->map(fn (array $plugin) => array_filter(
                     $plugin,
-                    fn (string $field) => in_array(Str::camel($field), self::PANEL_FIELDS, true),
+                    fn (string $field) => in_array($field, self::PANEL_FIELDS, true),
                     ARRAY_FILTER_USE_KEY
                 ))
                 ->values()
@@ -178,8 +181,8 @@ class PluginController extends Controller
                 $this->rollbackPluginMigrations($migrationsPath);
             }
 
-            \File::deleteDirectory(storage_path("plugins/$pluginId"));
-            \File::deleteDirectory(public_path("creopse/plugins/$pluginId"));
+            $this->removeFolder(storage_path("plugins/$pluginId"));
+            $this->removeFolder(public_path("creopse/plugins/$pluginId"));
 
             return $e instanceof PluginException
                 ? $this->refuseArchive($e->getMessage())
@@ -241,13 +244,13 @@ class PluginController extends Controller
 
         // Replace backend
         if (is_dir($backendSrc)) {
-            \File::deleteDirectory($backendDest);
+            $this->removeFolder($backendDest);
             \File::moveDirectory($backendSrc, $backendDest);
         }
 
         // Replace frontend
         if (is_dir($frontendSrc)) {
-            \File::deleteDirectory($frontendDest);
+            $this->removeFolder($frontendDest);
             \File::moveDirectory($frontendSrc, $frontendDest);
         }
 
@@ -271,8 +274,8 @@ class PluginController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            \File::deleteDirectory($backendDest);
-            \File::deleteDirectory($frontendDest);
+            $this->removeFolder($backendDest);
+            $this->removeFolder($frontendDest);
             if (is_dir($backendBackup)) {
                 \File::moveDirectory($backendBackup, $backendDest);
             }
@@ -301,6 +304,14 @@ class PluginController extends Controller
     }
 
     /**
+     * The folder of a plugin being written is often a link to its sources, which stay.
+     */
+    private function removeFolder(string $path): void
+    {
+        is_link($path) ? unlink($path) : \File::deleteDirectory($path);
+    }
+
+    /**
      * Uninstall a plugin.
      * Rolls back all plugin migrations before removing files.
      */
@@ -325,9 +336,9 @@ class PluginController extends Controller
             }
         }
 
-        \File::deleteDirectory($backendPath);
+        $this->removeFolder($backendPath);
         if (is_dir($frontendPath)) {
-            \File::deleteDirectory($frontendPath);
+            $this->removeFolder($frontendPath);
         }
 
         $this->deactivate($pluginId);
@@ -414,37 +425,41 @@ class PluginController extends Controller
     // -------------------------------------------------------------------------
 
     /**
-     * Fetch and merge frontend manifest from dev server if frontend_dev_url is set.
-     * Backend fields take precedence — only frontend-specific fields are merged in.
-     * Silently skips if the dev server is unreachable or returns invalid data.
+     * A plugin under development is read from its development server, when its plugin.json
+     * says where it is. The fields of the backend win over those of the manifest it gives.
+     *
+     * Only for an active plugin: the panel shows nothing of the others, and a server that
+     * does not answer holds the request.
      */
     protected function mergeDevManifest(array $data): array
     {
-        if (empty($data['frontend_dev_url'])) {
+        if (empty($data['frontend_dev_url']) || ! $data['active']) {
             return $data;
         }
 
+        // A server on this machine has a certificate of its own, that nobody signed
+        $host = parse_url($data['frontend_dev_url'], PHP_URL_HOST);
+        $isLocal = in_array($host, ['localhost', '127.0.0.1', '[::1]'], true) || Str::endsWith((string) $host, ['.localhost', '.test']);
+
         try {
-            $response = \Http::timeout(2)->get($data['frontend_dev_url'].'/manifest.jsonc');
-
-            if (! $response->successful()) {
-                return $data;
-            }
-
-            $stripped = preg_replace('~//[^\n]*|/\*.*?\*/~s', '', $response->body());
-            $frontend = json_decode($stripped, true);
-
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                return $data;
-            }
-
-            // Merge only fields absent from the backend manifest
-            $data = array_merge(array_diff_key($frontend, $data), $data);
+            $manifest = \Http::connectTimeout(1)->timeout(2)
+                ->withOptions(['verify' => ! $isLocal])
+                ->get(rtrim($data['frontend_dev_url'], '/').'/@creopse/manifest.json')
+                ->throw()
+                ->json();
         } catch (\Throwable) {
-            // Dev server unreachable — return backend data as-is
+            // Its server is stopped: the built files are used, if any
+            return $data;
         }
 
-        return $data;
+        if (! is_array($manifest) || empty($manifest['modules'])) {
+            return $data;
+        }
+
+        // What was built before says nothing of the files being written
+        $data = Arr::except($data, ['pages', 'navIcon', 'indexPageName', 'dashboard', 'settings', 'mode', 'development', 'framework', 'modules', 'styles', 'needs']);
+
+        return ['hasFrontend' => true] + $data + $manifest;
     }
 
     // -------------------------------------------------------------------------
