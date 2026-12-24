@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.4.0
+
+The plugins, from end to end: how to write one, what it can do, and how to manage it.
+
+```bash
+composer require "creopse/creopse:^0.4" -W
+php artisan creopse:update
+```
+
+No migration is added, and the files and the components of the site do not change.
+
+### Check after upgrading
+
+- **Plugins made for an earlier version have to be rebuilt.** Their screens no longer load: the panel now takes native JavaScript modules instead of Module Federation, and a plugin has a single `plugin.json` for its server and its screens. Start from `creopse plugin create`, and see the [guide](https://creopse.github.io/docs/developers/plugins-development/basics).
+- `GET /api/plugins` and `/api/plugins/active` give `framework`, `modules`, `styles` and `needs` instead of `entry`, and keep the names of the plugins as they are written.
+- `extra.min-core-version` of `plugin.json` is now checked. It was ignored.
+- The routes of the plugins get the request limit of Creopse, and refuse a disabled account.
+- Backups are larger: they hold the files of the plugins.
+
+### Added
+
+- **`Creopse\Creopse\Plugin`**, a class to extend: the routes, the public pages, the tables, the views, the texts and the configuration of a plugin are found in their folders.
+- **Events** when an article, a page, an item or a media is created, updated, published, unpublished, deleted or restored. An article with a future date is told when that date comes.
+- **Settings of a plugin**, declared in `plugin.json`: Creopse draws the form, checks the values and stores them. A secret is encrypted, and never sent back to the browser.
+- Artisan commands, scheduled tasks, and results in the search of the panel.
+- A permission for each page of a plugin, for its block of the dashboard and for its settings.
+- `plugin:list`, `plugin:install`, `plugin:update`, `plugin:enable`, `plugin:disable`, `plugin:uninstall` and `plugin:link`, which links a plugin being written to a site.
+- Uninstalling a plugin can keep its data.
+- `creopse:restore --no-plugins` leaves the plugins as they are.
+- `dependencies` of `plugin.json`: the plugins that another one needs, with their versions. They start first, and cannot be removed while it needs them.
+
+### Changed
+
+- **A plugin that breaks no longer stops the site.** It is left out of the request, and disabled after an error that PHP cannot recover from. The panel shows the reason.
+- A plugin whose code has a syntax error is refused before anything is replaced. A failed update puts the former version back, with its tables.
+- An update no longer enables a disabled plugin, and removes the files that the new version does not have.
+- Mistakes in `plugin.json` are told one by one, with their place.
+- Uninstalling a plugin removes the permissions it brought, not those that were there before.
+
+### Fixed
+
+- `creopse:restore` stopped half-way on SQLite, and left the site in maintenance.
+- A request with an access token could end with an error 500 on a route without a session.
+- Uninstalling or updating a plugin linked from another folder deleted its sources. Only the link is removed.
+- A plugin with permissions emptied the permission cache on each request.
+
 ## 0.3.1
 
 Update as soon as possible: this version closes security holes of the management of the users.
