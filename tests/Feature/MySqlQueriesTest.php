@@ -130,3 +130,10 @@ it('lists the months of the articles and of the files', function () {
         expect($this->get($url)->assertOk()->json('data'))->toBe(['2026-01', '2025-12']);
     }
 });
+
+it('keeps an article longer than 64 KB', function () {
+    $content = str_repeat('Un long texte. ', 10000);
+    $article = NewsArticle::create(['title' => 'Long', 'content' => $content, 'status' => NewsArticleStatus::DRAFT->value]);
+
+    expect($article->fresh()->content)->toBe($content);
+});

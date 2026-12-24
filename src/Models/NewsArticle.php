@@ -5,6 +5,7 @@ namespace Creopse\Creopse\Models;
 use Creopse\Creopse\Enums\NewsArticleStatus;
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Helpers\Functions;
+use Creopse\Creopse\Helpers\SearchText;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -83,6 +84,34 @@ class NewsArticle extends Model implements Feedable
                 $q->orWhere('author_id', $user->getAuthIdentifier());
             }
         });
+    }
+
+    /**
+     * Limit the query to the articles whose texts hold all the words. The
+     * columns hold one text per language, as JSON, and the content its layout:
+     * the database only makes a first choice, as it reads those codes too.
+     *
+     * @param  Builder<NewsArticle>  $query
+     * @param  list<string>  $columns
+     */
+    public function scopeSearch(Builder $query, string $search, array $columns = ['title', 'summary', 'content']): void
+    {
+        if (SearchText::words($search) === []) {
+            return;
+        }
+
+        $rows = SearchText::whereContains(self::query(), $columns, $search)->select(['id', ...$columns])->toBase();
+        $ids = [];
+
+        foreach ($rows->lazyById(200) as $row) {
+            $texts = array_merge(...array_map(fn (string $column) => SearchText::languages($row->{$column}), $columns));
+
+            if (SearchText::matches(array_map(fn (string $text) => html_entity_decode(strip_tags($text)), $texts), $search)) {
+                $ids[] = $row->id;
+            }
+        }
+
+        $query->whereKey($ids);
     }
 
     public function isVisibleTo(?Authenticatable $user): bool

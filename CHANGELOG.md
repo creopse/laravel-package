@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **The search of the articles no longer reads the code behind the texts.** A word such as "strong" or "fr" found nearly all of them. Capitals and accents no longer matter, and several words may be anywhere in the article.
+- A new tag typed in an article may hold quotes: it was saved in a form that the panel could not read. A tag made only of digits, such as a year, can be created too.
+- On MySQL, the content of an article was limited to 64 KB for all its languages. A migration widens it.
+
 ## 0.5.0
 
 A text editor of our own in the panel, and a licence.
