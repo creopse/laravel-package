@@ -4,6 +4,7 @@
 
 ### Check after upgrading
 
+- **Creopse is now under a licence of edPage**, in place of MIT. Its code stays visible, and it is free to try on a computer; a site needs a licence, bought once, with one year of updates. See [LICENSE.md](LICENSE.md), or [LICENCE.fr.md](LICENCE.fr.md) in French, the binding text. The versions up to 0.4.0 stay under MIT.
 - **The text editor of the panel is a new one**, in place of CKEditor. The texts already written open as they are, and are saved in the same HTML. If a text holds something that the editor does not know, a message says what above it.
 - A plugin that uses the text editor has to be built again, with the new `@creopse/bridge`.
 - New sites get `resources/css/editor-content.css` in place of `ckeditor5-content.css`. An existing site keeps its file, which still works. To replace it, copy the new one from `vendor/creopse/creopse/resources/css`, and change the `@import` of `app.css`.

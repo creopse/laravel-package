@@ -230,3 +230,7 @@ For detailed documentation and advanced configurations, check out:
 - [Inertia Documentation](https://inertiajs.com/)
 
 For support, feel free to contact us or open an issue in the repository.
+
+## Licence
+
+Creopse is proprietary software of [edPage](https://edpage.net). Its code is visible, but using it for a site requires a licence: see [LICENSE.md](LICENSE.md) (in French: [LICENCE.fr.md](LICENCE.fr.md)). Trying it on your computer is free.
