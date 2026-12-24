@@ -109,24 +109,26 @@ class PluginController extends Controller
                 continue;
             }
 
-            $data = json_decode(file_get_contents($pluginJsonPath), true);
-
-            if (! is_array($data) || empty($data['id'])) {
-                continue;
-            }
-
-            $pluginsData[] = $this->describe($data);
+            $pluginsData[] = $this->describe($folder, $pluginJsonPath);
         }
 
         return $pluginsData;
     }
 
     /**
-     * @param  array<string, mixed>  $data  its plugin.json
+     * A plugin.json that lacks something still gives a line in the list: the panel
+     * has to show what is wrong, and to let the plugin be disabled or removed.
+     *
      * @return array<string, mixed>
      */
-    private function describe(array $data): array
+    private function describe(string $folder, string $pluginJsonPath): array
     {
+        $data = json_decode((string) file_get_contents($pluginJsonPath), true);
+        $data = is_array($data) ? $data : [];
+        $data['id'] = ($data['id'] ?? '') ?: $folder;
+        $data['name'] = ($data['name'] ?? '') ?: $folder;
+        $data['version'] ??= '';
+
         // Sanitized id is the canonical id for all operations
         $id = $data['id'] = $this->manager->sanitizeId($data['id']);
         $built = $this->installer->frontendPath($id);
@@ -157,7 +159,7 @@ class PluginController extends Controller
             return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
 
-        return $this->sendResponse($this->describe(json_decode(file_get_contents($pluginJsonPath), true)));
+        return $this->sendResponse($this->describe($pluginId, $pluginJsonPath));
     }
 
     /**

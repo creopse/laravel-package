@@ -79,7 +79,17 @@ class PluginManager
             $path = dirname($manifestPath);
 
             $this->guard(basename($path), function () use ($path, &$found) {
-                $manifest = $this->readManifest($path);
+                try {
+                    $manifest = $this->readManifest($path);
+                } catch (PluginException $e) {
+                    // A disabled plugin does not run: its file is nobody's problem
+                    if (! $this->isActive(basename($path))) {
+                        return;
+                    }
+
+                    throw $e;
+                }
+
                 $id = $this->sanitizeId($manifest['id']);
 
                 if (! $this->isActive($id)) {
@@ -249,13 +259,38 @@ class PluginManager
             // Once it runs, an error says nothing of the plugin as a whole
             if ($starting) {
                 $this->failures[$id] = $e->getMessage();
+                $this->reportOnce($id, $e);
+            } else {
+                report($e);
             }
-            report($e);
 
             return false;
         } finally {
             $this->running = $before;
         }
+    }
+
+    /**
+     * A plugin that cannot start fails at every request. The log gets the same error
+     * once a day, or at once when the plugin changed since.
+     */
+    protected function reportOnce(string $id, \Throwable $e): void
+    {
+        try {
+            $manifest = storage_path("plugins/$id/plugin.json");
+            $error = md5(implode('|', [$e::class, $e->getMessage(), $e->getFile(), $e->getLine(), is_file($manifest) ? filemtime($manifest) : 0]));
+            $reported = array_filter($this->readData('.reported.json'), fn (array $last) => $last['at'] > time() - 86400);
+
+            if (($reported[$id]['error'] ?? null) === $error) {
+                return;
+            }
+
+            $this->writeData('.reported.json', [$id => ['error' => $error, 'at' => time()]] + $reported);
+        } catch (\Throwable) {
+            // Without a place to remember it, an error too many is better than a lost one
+        }
+
+        report($e);
     }
 
     protected function disableAfterCrash(): void
@@ -772,6 +807,10 @@ class PluginManager
         }
 
         $manifest = json_decode(file_get_contents($path), true);
+
+        if (! is_array($manifest)) {
+            throw new PluginException('The plugin.json file is not valid JSON.');
+        }
 
         foreach (['id', 'version', 'plugin'] as $required) {
             if (empty($manifest[$required])) {
