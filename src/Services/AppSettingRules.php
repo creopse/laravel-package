@@ -53,7 +53,10 @@ class AppSettingRules
     {
         return match (true) {
             $key === 'basePath' => ['nullable', 'string', 'max:50', 'regex:/^[a-zA-Z0-9_-]+$/', self::freePath()],
-            in_array($key, ['allowAdminRegistration', 'allowSiteRegistration', 'displayAdminProfileType'], true) => [
+            in_array($key, [
+                'allowAdminRegistration', 'allowSiteRegistration', 'displayAdminProfileType',
+                AppSetting::APPROVE_COMMENTS, AppSetting::CONFIRM_NEWSLETTER,
+            ], true) => [
                 'nullable', Rule::in(['0', '1', 'true', 'false', true, false]),
             ],
             $key === 'adminProfileTypeLabel' => ['nullable', 'string', 'max:5000'],

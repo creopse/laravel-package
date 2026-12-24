@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Services;
 
 use Creopse\Creopse\Enums\NewsArticleStatus;
 use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Models\AppSetting;
 use Creopse\Creopse\Models\ContentDraft;
 use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\NewsArticle;
@@ -130,20 +131,24 @@ class PendingContent
     }
 
     /**
-     * The site shows the comments as soon as they are sent: these are to read,
-     * not to approve.
+     * Those to approve, the first to wait first. On a site that shows them as
+     * soon as they are sent, the last ones: they are only to read.
      *
      * @return array<string, mixed>
      */
     private function comments(): array
     {
-        $comments = NewsComment::where('is_active', true)
-            ->where('created_at', '>=', now()->subDays(self::COMMENT_DAYS));
+        $toApprove = AppSetting::isOn(AppSetting::APPROVE_COMMENTS, true) || NewsComment::awaitingApproval()->exists();
+
+        $comments = $toApprove
+            ? NewsComment::awaitingApproval()->oldest()->oldest('id')
+            : NewsComment::where('is_active', true)->where('created_at', '>=', now()->subDays(self::COMMENT_DAYS))->latest();
 
         return [
             'total' => $comments->count(),
+            'to_approve' => $toApprove,
             'days' => self::COMMENT_DAYS,
-            'items' => $comments->with('article:id,title')->latest()->limit(self::LIMIT)->get()
+            'items' => $comments->with('article:id,title')->limit(self::LIMIT)->get()
                 ->map(fn (NewsComment $comment) => [
                     'id' => $comment->id,
                     'content' => Str::limit((string) $comment->content, 150),

@@ -5,13 +5,15 @@ namespace Creopse\Creopse\Http\Controllers\Newsletter;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\NewsletterEmail;
+use Creopse\Creopse\Services\NewsletterConfirmation;
 use Creopse\Creopse\Traits\ManagesSubscribers;
+use Creopse\Creopse\Traits\ShowsNewsletterPage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class EmailController extends Controller
 {
-    use ManagesSubscribers;
+    use ManagesSubscribers, ShowsNewsletterPage;
 
     /**
      * Display a listing of the resource.
@@ -33,17 +35,24 @@ class EmailController extends Controller
             return $invalid;
         }
 
-        $email = NewsletterEmail::firstOrCreate(['email' => $request->input('email')]);
+        // Those who manage the newsletter answer for what they add
+        $asks = ! $manager && NewsletterConfirmation::isRequired();
+        $email = NewsletterEmail::firstOrCreate(
+            ['email' => $request->input('email')],
+            ['confirmation_sent_at' => $asks ? now() : null],
+        );
 
-        // Someone who had left, and comes back through the form
-        if ($email->unsubscribed_at) {
-            $email->update(['unsubscribed_at' => null]);
+        // New, still waiting, or someone who had left and comes back
+        if ($email->wasRecentlyCreated || ! $email->isSubscribed()) {
+            $asks
+                ? NewsletterConfirmation::ask($email, $this->visitorLocale($request))
+                : $email->update(['unsubscribed_at' => null, 'confirmation_sent_at' => null]);
         }
 
         // The same answer whether they were already subscribed or not: a
         // visitor could otherwise find out who is
         return $this->sendResponse(
-            $manager ? $email : ['email' => $email->email],
+            $manager ? $email : ['email' => $email->email, 'needs_confirmation' => $asks],
             ResponseStatusCode::CREATED,
             'Newsletter email created successfully'
         );

@@ -7,6 +7,7 @@ use Creopse\Creopse\Events\News\CommentCreatedEvent;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\News\CommentRequest;
 use Creopse\Creopse\Http\Resources\News\CommentResource;
+use Creopse\Creopse\Models\AppSetting;
 use Creopse\Creopse\Models\NewsComment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +36,10 @@ class CommentController extends Controller
                         $q->orWhere('email', 'like', '%'.$query.'%');
                     }
                 });
+            }
+
+            if ($request->query('status') === 'awaiting') {
+                $newsComments = $newsComments->awaitingApproval();
             }
 
             $this->applySort($newsComments, $request, [
@@ -75,13 +80,17 @@ class CommentController extends Controller
         // taken straight from request input, letting any anonymous visitor
         // post a pre-approved comment under someone else's identity.
         // author_id now only ever reflects the actual caller (null for a
-        // guest), and is_active is left to the model's own default.
+        // guest), and is_active is up to the settings of the site.
+        $isActive = ! AppSetting::isOn(AppSetting::APPROVE_COMMENTS, true)
+            || NewsComment::canModerate($request->user('sanctum'));
+
         $newsComment = NewsComment::create([
             'name' => $request->input('name'),
             'email' => $request->input('email'),
             'content' => $request->input('content'),
             'article_id' => $request->input('article_id'),
             'author_id' => Auth::id(),
+            'is_active' => $isActive,
         ]);
 
         event(new CommentCreatedEvent($newsComment->id, $request->input('article_id')));

@@ -26,7 +26,33 @@ class NewsComment extends Model
      */
     protected $casts = [
         'is_active' => 'boolean',
+        'reviewed_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // Published or hidden, it no longer waits for anyone
+        static::updating(function (NewsComment $comment) {
+            if ($comment->isDirty('is_active')) {
+                $comment->reviewed_at = now();
+            }
+        });
+    }
+
+    /**
+     * Those that no moderator has seen, and that the site does not show.
+     *
+     * @param  Builder<NewsComment>  $query
+     */
+    public function scopeAwaitingApproval(Builder $query): void
+    {
+        $query->where('is_active', false)->whereNull('reviewed_at');
+    }
+
+    public function isAwaitingApproval(): bool
+    {
+        return ! $this->is_active && ! $this->reviewed_at;
+    }
 
     /**
      * @return BelongsTo<User, $this>

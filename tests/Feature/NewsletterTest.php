@@ -223,9 +223,9 @@ it('does not tell a visitor who is subscribed', function () {
     $known = $this->postJson('/api/newsletter/emails', ['email' => 'bob@example.com'])->assertCreated();
     $back = $this->postJson('/api/newsletter/emails', ['email' => 'ann@example.com'])->assertCreated();
 
-    expect(array_keys($new->json('data')))->toBe(['email'])
-        ->and(array_keys($known->json('data')))->toBe(['email'])
-        ->and(array_keys($back->json('data')))->toBe(['email'])
+    expect($new->json('data'))->toBe(['email' => 'new@example.com', 'needsConfirmation' => false])
+        ->and($known->json('data'))->toBe(['email' => 'bob@example.com', 'needsConfirmation' => false])
+        ->and($back->json('data'))->toBe(['email' => 'ann@example.com', 'needsConfirmation' => false])
         ->and(NewsletterEmail::whereNull('unsubscribed_at')->count())->toBe(3)
         ->and(NewsletterEmail::where('id', 99)->exists())->toBeFalse();
 
