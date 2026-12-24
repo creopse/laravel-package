@@ -7,6 +7,7 @@ use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Exceptions\PluginException;
 use Creopse\Creopse\PluginManager;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -48,8 +49,8 @@ class PluginInstaller
             throw new PluginException('The archive is not a plugin');
         }
 
-        // Whatever happens to the request
-        register_shutdown_function(fn () => File::deleteDirectory($path));
+        // Whatever happens to the request. Laravel may be gone by then
+        register_shutdown_function(fn () => is_dir($path) && (new Filesystem)->deleteDirectory($path));
 
         $archive->extractTo($path);
         $archive->close();
