@@ -9,6 +9,7 @@ use Creopse\Creopse\Models\User;
 use Creopse\Creopse\PluginManager;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -85,7 +86,7 @@ $clean = function () {
         }
     }
     File::deleteDirectory(storage_path('tmp'));
-    File::delete(array_map(fn ($file) => storage_path("plugins/.$file.json"), ['active', 'errors', 'permissions']));
+    File::delete(array_map(fn ($file) => storage_path("plugins/.$file.json"), ['active', 'errors', 'permissions', 'reported']));
 };
 
 beforeEach(function () use ($clean) {
@@ -168,6 +169,54 @@ it('keeps the routes of the site when those of a plugin fail', function () {
     $this->get('/page-of-the-site')->assertOk()->assertSee('Hello');
     $this->getJson('/api/plugins')->assertOk()->assertJsonPath('data.0.active', true)->assertJsonPath('data.0.error', 'No route');
 });
+
+it('writes the error of a plugin that cannot start once, not at every request', function () {
+    Exceptions::fake();
+    plgInstall('broken', boot: "throw new \\Exception('No boot');");
+    foreach (range(1, 3) as $request) {
+        plgRestart();
+    }
+    Exceptions::assertReportedCount(1);
+    $this->getJson('/api/plugins')->assertOk()->assertJsonPath('data.0.error', 'No boot');
+
+    // The author worked on it, and it still fails
+    touch(storage_path('plugins/plg-broken/plugin.json'), time() + 10);
+    clearstatcache();
+    plgRestart();
+    plgRestart();
+    Exceptions::assertReportedCount(2);
+
+    // The log of the next day has it too
+    $file = storage_path('plugins/.reported.json');
+    $reported = json_decode(File::get($file), true);
+    $reported['plg-broken']['at'] -= 86401;
+    File::put($file, json_encode($reported));
+    plgRestart();
+    Exceptions::assertReportedCount(3);
+});
+
+it('shows a plugin whose plugin.json is wrong, and stays silent when it is disabled', function (string $json, string $error) {
+    Exceptions::fake();
+    File::ensureDirectoryExists(storage_path('plugins/plg-wrong'));
+    File::put(storage_path('plugins/plg-wrong/plugin.json'), $json);
+
+    plgRestart();
+    Exceptions::assertReportedCount(0);
+    $this->getJson('/api/plugins')->assertOk()
+        ->assertJsonPath('data.0.id', 'plg-wrong')->assertJsonPath('data.0.active', false)->assertJsonPath('data.0.error', null);
+
+    app(PluginManager::class)->setActive('plg-wrong', true);
+    plgRestart();
+    plgRestart();
+    Exceptions::assertReportedCount(1);
+    $this->getJson('/api/plugins/plg-wrong')->assertOk()
+        ->assertJsonPath('data.active', true)->assertJsonPath('data.name', 'plg-wrong')->assertJsonPath('data.error', $error);
+
+    $this->putJson('/api/plugins/plg-wrong/disable')->assertOk();
+})->with([
+    'no class' => ['{"id": "plg/wrong", "version": "1.0.0"}', 'Missing [plugin] in plugin.json.'],
+    'not JSON' => ['{"id": "plg/wrong",', 'The plugin.json file is not valid JSON.'],
+]);
 
 it('disables a plugin that PHP cannot recover from', function () {
     $folder = storage_path('plugins/plg-fatal');

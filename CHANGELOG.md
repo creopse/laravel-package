@@ -22,6 +22,8 @@ Two migrations are added: run `php artisan creopse:update`, or `php artisan migr
 - In the settings of the panel, the button that saves did nothing once the page was scrolled a little: an invisible block covered it.
 - From the dashboard, "View all" shows the articles that wait. The tab was the right one, but it listed them all.
 - The import of a `.csv` file keeps the + of a phone number and the accents of a file saved by Excel. A file that cannot be read says so.
+- A plugin that cannot start wrote the same error in the log at every request. It is written once a day, or at once when the plugin changes. A disabled plugin no longer writes any.
+- The list of plugins of the panel shows a plugin whose `plugin.json` cannot be read, with the reason. It was left out.
 
 ## 0.5.0
 
