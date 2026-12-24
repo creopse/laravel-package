@@ -1,5 +1,5 @@
 @import 'tailwindcss' prefix(tw);
-@import 'ckeditor5-content.css';
+@import 'editor-content.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

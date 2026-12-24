@@ -149,7 +149,7 @@ Collection of utility functions/values. Returns:
 | `languages` | `Language[]` | List of languages (`fr`, `en`). |
 | `detectSocialNetwork` | `(url: string) => { name: string; icon: string } \| null` | Detects a social network from a URL. |
 | `socialNetworks` | `{ name: string; icon: string }[]` | List of supported social networks. |
-| `ckEditorToolbarItems` | `string[]` | CKEditor toolbar items. |
+| `ckEditorToolbarItems` | `string[]` | Toolbar items of the text editor. |
 | `displayFormErrors` | `(errors: any, displayError: (message: string) => void) => void` | Iterates over and displays form errors. |
 | `currentRoutePath` | `string` | Current URL of the Inertia page. |
 | `openLink` | `(entity: string \| number) => void` | Opens a link/route (menu ID, external URL, or internal path). |

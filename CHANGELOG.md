@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Check after upgrading
+
+- **The text editor of the panel is a new one**, in place of CKEditor. The texts already written open as they are, and are saved in the same HTML. If a text holds something that the editor does not know, a message says what above it.
+- A plugin that uses the text editor has to be built again, with the new `@creopse/bridge`.
+- New sites get `resources/css/editor-content.css` in place of `ckeditor5-content.css`. An existing site keeps its file, which still works. To replace it, copy the new one from `vendor/creopse/creopse/resources/css`, and change the `@import` of `app.css`.
+- A video added in a text now shows on the site without any script. Those already written do too, once their text is saved again.
+
 ## 0.4.0
 
 The plugins, from end to end: how to write one, what it can do, and how to manage it.
