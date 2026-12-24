@@ -9,13 +9,23 @@ use Creopse\Creopse\Contracts\PluginInterface;
 use Creopse\Creopse\Enums\AccessGuard;
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ResponseErrorCode;
+use Creopse\Creopse\Enums\UserRole;
 use Creopse\Creopse\Exceptions\PluginException;
 use Creopse\Creopse\Http\Middleware\EnsureAccountIsActive;
+use Creopse\Creopse\Services\PluginSettings;
+use Illuminate\Console\Application as Artisan;
+use Illuminate\Console\Command;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class PluginManager
 {
@@ -25,11 +35,17 @@ class PluginManager
     /** @var array<string, string> the version of each registered plugin, by folder name */
     protected array $versions = [];
 
+    /** @var array<string, array<string, mixed>> */
+    protected array $manifests = [];
+
     /** @var array<string, string> why a plugin did not start in this process, by folder name */
     protected array $failures = [];
 
     /** @var array<string, string[]> names declared through registerPermissions(), by folder name */
     protected array $registeredPermissions = [];
+
+    /** @var array<string, list<callable>> what each plugin adds to the search of the panel, by folder name */
+    protected array $searches = [];
 
     /** The plugin whose code is running, by folder name */
     protected ?string $running = null;
@@ -187,6 +203,7 @@ class PluginManager
 
         $this->plugins[$plugin->getId()] = $plugin;
         $this->versions[$this->sanitizeId($plugin->getId())] = $manifest['version'] ?? $plugin->getVersion();
+        $this->manifests[$this->sanitizeId($plugin->getId())] = $manifest;
     }
 
     public function bootAll(): void
@@ -203,7 +220,7 @@ class PluginManager
      * such as a method missing from a class: the request is lost, and the plugin is
      * disabled so that the next one is not.
      */
-    protected function guard(string $id, callable $code, bool $rethrow = false): bool
+    protected function guard(string $id, callable $code, bool $rethrow = false, bool $starting = true): bool
     {
         if (! $this->watching) {
             $this->watching = true;
@@ -229,7 +246,10 @@ class PluginManager
                 throw $e;
             }
 
-            $this->failures[$id] = $e->getMessage();
+            // Once it runs, an error says nothing of the plugin as a whole
+            if ($starting) {
+                $this->failures[$id] = $e->getMessage();
+            }
             report($e);
 
             return false;
@@ -329,12 +349,84 @@ class PluginManager
         );
     }
 
+    /**
+     * Pages of the site, or the answer to another service. They have the session of the
+     * visitor and, as in any site made with Laravel, need its token to send a form.
+     */
+    public function registerWebRoutes(string $path): void
+    {
+        $this->whenBooted(fn () => \Route::middleware('web')->group($path));
+    }
+
+    /**
+     * The views in a folder, as `view('namespace::name')`.
+     */
+    public function registerViews(string $namespace, string $path): void
+    {
+        $this->whenResolved('view', fn ($views) => $views->addNamespace($namespace, $path));
+    }
+
+    /**
+     * The texts in a folder, as `__('namespace::file.key')`.
+     */
+    public function registerTranslations(string $namespace, string $path): void
+    {
+        $this->whenResolved('translator', fn ($translator) => $translator->addNamespace($namespace, $path));
+    }
+
+    /**
+     * Commands of `php artisan`.
+     *
+     * @param  array<int, class-string<Command>>  $commands
+     */
+    public function registerCommands(array $commands): void
+    {
+        $id = $this->running;
+
+        Artisan::starting(function (Artisan $artisan) use ($id, $commands): void {
+            $id === null
+                ? $artisan->resolveCommands($commands)
+                : $this->guard($id, fn () => $artisan->resolveCommands($commands));
+        });
+    }
+
+    /**
+     * Tasks to run at given times: `$manager->schedule(fn (Schedule $schedule) => ...)`.
+     * As those of Creopse, they need the scheduler of the server.
+     *
+     * @param  callable(Schedule): mixed  $tasks
+     */
+    public function schedule(callable $tasks): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->whenBooted(fn () => $tasks($this->app->make(Schedule::class)));
+        }
+    }
+
+    /**
+     * Add results to the search of the panel. The callback gets what is looked for and the
+     * account that looks, whose rights it must check, and gives a list of:
+     * ['title' => text or one for each language, 'path' => '/orders?id=3',
+     *  'description' => optional, 'icon' => optional name from icones.js.org].
+     *
+     * @param  callable(string, Authorizable): iterable<array<string, mixed>>  $search
+     */
+    public function registerSearch(callable $search): void
+    {
+        $this->searches[$this->running ?? ''][] = $search;
+    }
+
+    /**
+     * The value of a setting declared in the plugin.json of a plugin.
+     */
+    public function setting(string $id, string $key, mixed $default = null): mixed
+    {
+        return $this->app->make(PluginSettings::class)->get($id, $key, $default);
+    }
+
     public function registerMigrations(string $path): void
     {
-        $this->app->afterResolving(
-            'migrator',
-            fn ($m) => $m->path($path)
-        );
+        $this->whenResolved('migrator', fn ($migrator) => $migrator->path($path));
     }
 
     public function registerConfig(string $key, string $path): void
@@ -342,9 +434,63 @@ class PluginManager
         $this->app->make('config')->set($key, require $path);
     }
 
-    public function addHook(string $event, callable $callback): void
+    /**
+     * Run code when something happens. An error there is only reported: what the user was
+     * doing goes on. An answer meant for them, such as a refused value, still reaches them.
+     *
+     * @param  callable|class-string|array{class-string, string}  $listener  a function, or a class with a
+     *                                                                       `handle` method, which may wait in the queue
+     */
+    public function addHook(string $event, callable|string|array $listener): void
     {
-        \Event::listen($event, $callback);
+        $listener = $this->app->make('events')->makeListener($listener);
+
+        \Event::listen($event, function (...$arguments) use ($event, $listener) {
+            try {
+                return $listener($event, $arguments);
+            } catch (ValidationException|HttpExceptionInterface|HttpResponseException $e) {
+                throw $e;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
+    }
+
+    /**
+     * What the plugins find, for the search of the panel.
+     *
+     * @return list<array{plugin: string, title: mixed, path: string, description: mixed, icon: string|null}>
+     */
+    public function search(string $query, Authorizable $user, int $limit = 5): array
+    {
+        $results = [];
+
+        foreach ($this->searches as $id => $searches) {
+            $found = [];
+
+            foreach ($searches as $search) {
+                $this->guard($id, function () use ($id, $search, $query, $user, $limit, &$found) {
+                    foreach ($search($query, $user) as $result) {
+                        if (count($found) >= $limit) {
+                            return;
+                        }
+
+                        $found[] = [
+                            'plugin' => $id,
+                            'title' => $result['title'],
+                            // One of its pages, whose addresses start with its name
+                            'path' => "/$id/".ltrim((string) $result['path'], '/'),
+                            'description' => $result['description'] ?? null,
+                            'icon' => $result['icon'] ?? null,
+                        ];
+                    }
+                }, starting: false);
+            }
+
+            array_push($results, ...$found);
+        }
+
+        return $results;
     }
 
     /**
@@ -400,6 +546,11 @@ class PluginManager
                 }
             }
 
+            // It has them all, and gives them to the others
+            if ($created) {
+                Role::where(['name' => UserRole::SUPER_ADMIN->value, 'guard_name' => $guard])->first()?->givePermissionTo($created);
+            }
+
             if ($created && $id !== '') {
                 $owned = $this->readData('.permissions.json');
                 $owned[$id] = array_values(array_unique([...$owned[$id] ?? [], ...$created]));
@@ -443,6 +594,18 @@ class PluginManager
         $id = $this->running;
 
         $this->app->booted(fn () => $id === null ? $code() : $this->guard($id, $code));
+    }
+
+    /**
+     * Give something to a service of Laravel, now if it is already used.
+     */
+    protected function whenResolved(string $service, callable $code): void
+    {
+        $this->app->afterResolving($service, $code);
+
+        if ($this->app->resolved($service)) {
+            $code($this->app->make($service));
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -620,14 +783,17 @@ class PluginManager
     }
 
     /**
+     * The plugin.json of an installed plugin, empty when it cannot be read.
+     *
      * @return array<string, mixed>
      */
-    protected function manifestOf(string $id): array
+    public function manifestOf(string $id): array
     {
         try {
-            return $this->readManifest(storage_path("plugins/$id"));
+            return $this->readManifest(storage_path('plugins/'.$this->sanitizeId($id)));
         } catch (PluginException) {
-            return [];
+            // Loaded from elsewhere, as in the tests of a plugin
+            return $this->manifests[$this->sanitizeId($id)] ?? [];
         }
     }
 

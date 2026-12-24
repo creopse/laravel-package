@@ -41,7 +41,8 @@ class PurgeTrashedMedia extends CreopseCommand
             return self::FAILURE;
         }
 
-        MediaFile::onlyTrashed()->forceDelete();
+        // One by one, for those that follow what happens to the files
+        MediaFile::onlyTrashed()->eachById(fn (MediaFile $file) => $file->forceDelete());
 
         $this->info("{$count} trashed media file record(s) permanently deleted.");
 

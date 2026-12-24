@@ -140,3 +140,8 @@ it('only accepts known guards on logout', function () {
 
     $this->getJson('/api/auth/logout/unknown', ['X-Client-Type' => 'mobile'])->assertNotFound();
 });
+
+it('answers to an access token, which comes without a session', function () {
+    $this->withToken(User::factory()->create()->createToken('script')->plainTextToken)
+        ->getJson('/api/plugins/active')->assertOk();
+});

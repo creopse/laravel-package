@@ -25,6 +25,12 @@ Route::get('plugins/active', [PluginController::class, 'active'])
     ->middleware('auth:sanctum')
     ->name('plugins.active');
 
+// A plugin says which permission its settings need, so its controller checks it
+Route::middleware('auth:sanctum')->withoutMiddleware(ConvertResponseToCamelCase::class)->group(function () {
+    Route::get('plugins/{id}/settings', [PluginController::class, 'settings'])->name('plugins.settings');
+    Route::put('plugins/{id}/settings', [PluginController::class, 'saveSettings'])->name('plugins.settings.update');
+});
+
 Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_PLUGINS->value])->group(function () {
     Route::get('plugins', [PluginController::class, 'index'])->withoutMiddleware(ConvertResponseToCamelCase::class)->name('plugins.index');
     Route::get('plugins/{id}', [PluginController::class, 'show'])->withoutMiddleware(ConvertResponseToCamelCase::class)->name('plugins.show');

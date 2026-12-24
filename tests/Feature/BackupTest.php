@@ -119,6 +119,38 @@ it('puts back exactly what it saved', function () {
         ->and(backups()->all()->firstWhere('origin', 'restore'))->not->toBeNull();
 });
 
+it('puts back an SQLite database whose tables refer to each other', function () {
+    $file = tempnam(sys_get_temp_dir(), 'creopse');
+    $default = DB::getDefaultConnection();
+    // Of its own: the one of the tests is in a transaction, where SQLite behaves differently
+    config(['database.connections.site' => ['driver' => 'sqlite', 'database' => $file, 'prefix' => '', 'foreign_key_constraints' => true]]);
+    DB::setDefaultConnection('site');
+
+    try {
+        foreach (['parents' => 'children', 'children' => 'parents'] as $name => $other) {
+            Schema::create($name, function ($table) use ($other) {
+                $table->id();
+                $table->foreignId('other_id')->nullable()->constrained($other);
+            });
+        }
+        DB::table('parents')->insert(['id' => 1]);
+        DB::table('children')->insert(['id' => 1, 'other_id' => 1]);
+        DB::table('parents')->update(['other_id' => 1]);
+
+        app(DatabaseDump::class)->write("{$file}.sql", fn () => null);
+        app(DatabaseDump::class)->restore("{$file}.sql");
+
+        expect(DB::table('parents')->value('other_id'))->toBe(1)
+            ->and(DB::table('children')->value('other_id'))->toBe(1)
+            ->and(DB::scalar('PRAGMA foreign_keys'))->toBe(1);
+    } finally {
+        DB::purge('site');
+        DB::setDefaultConnection($default);
+        @unlink($file);
+        @unlink("{$file}.sql");
+    }
+});
+
 it('keeps the texts that are not UTF-8', function () {
     Schema::create('added_since', function ($table) {
         $table->id();

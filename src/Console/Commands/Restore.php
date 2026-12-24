@@ -14,9 +14,10 @@ class Restore extends CreopseCommand
                             {backup? : The name of a backup, or the path of its file}
                             {--force : Do not ask for a confirmation}
                             {--no-media : Leave the media as they are}
+                            {--no-plugins : Leave the files of the plugins as they are}
                             {--no-backup : Do not back up the current database first}';
 
-    protected $description = 'Put the database and the media of a backup back';
+    protected $description = 'Put the database, the plugins and the media of a backup back';
 
     public function handle(Backups $backups): int
     {
@@ -78,6 +79,10 @@ class Restore extends CreopseCommand
         try {
             $this->info('Restoring the database...');
             $backups->restoreDatabase($file);
+
+            if (! $this->option('no-plugins') && $plugins = $backups->restorePlugins($zip)) {
+                $this->line("{$plugins} plugins put back.");
+            }
 
             // The backup may come from an older version
             $this->call('migrate', ['--force' => true]);

@@ -56,6 +56,11 @@ use Creopse\Creopse\Console\Commands\Media\ReplaceMediaFile;
 use Creopse\Creopse\Console\Commands\Media\RestoreMediaRecord;
 use Creopse\Creopse\Console\Commands\Migrations\MigrateSectionsData;
 use Creopse\Creopse\Console\Commands\Migrations\MigrateSectionsDataIcon;
+use Creopse\Creopse\Console\Commands\Plugins\PluginDisable;
+use Creopse\Creopse\Console\Commands\Plugins\PluginEnable;
+use Creopse\Creopse\Console\Commands\Plugins\PluginInstall;
+use Creopse\Creopse\Console\Commands\Plugins\PluginLink;
+use Creopse\Creopse\Console\Commands\Plugins\PluginList;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeController;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeEvent;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeJob;
@@ -64,6 +69,8 @@ use Creopse\Creopse\Console\Commands\Plugins\PluginMakeMigration;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeModel;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeRequest;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeSeeder;
+use Creopse\Creopse\Console\Commands\Plugins\PluginUninstall;
+use Creopse\Creopse\Console\Commands\Plugins\PluginUpdate;
 use Creopse\Creopse\Console\Commands\Restore;
 use Creopse\Creopse\Console\Commands\ScheduledCommand;
 use Creopse\Creopse\Console\Commands\SendNewsletter;
@@ -99,6 +106,8 @@ use Creopse\Creopse\Models\MenuLocation;
 use Creopse\Creopse\Models\TrustedDevice;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\VideoSetting;
+use Creopse\Creopse\Observers\ContentObserver;
+use Creopse\Creopse\Services\PluginSettings;
 use Creopse\Creopse\Traits\DetectsLaravelVersion;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -216,6 +225,7 @@ class CreopseServiceProvider extends ServiceProvider
     {
         $this->applyPackageConfig();
         $this->sendLinksToTheirScreen();
+        $this->app->make(ContentObserver::class)->watch();
 
         // Hook into the application's scheduler
         $this->app->booted(function () {
@@ -235,6 +245,10 @@ class CreopseServiceProvider extends ServiceProvider
 
             // Expired codes and devices, and what is older than a year in the log
             $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class]])->daily();
+
+            // The articles published for later, whose time came
+            $schedule->call(fn (ContentObserver $observer) => $observer->tellScheduled())
+                ->name('creopse:published-articles')->everyMinute();
 
             // Last, as it can take long: the others do not wait for it
             $schedule->command('creopse:backup --scheduled')->everyFifteenMinutes();
@@ -467,6 +481,13 @@ class CreopseServiceProvider extends ServiceProvider
                 MigrateSectionsData::class,
                 MigrateSectionsDataIcon::class,
                 // Plugin commands
+                PluginList::class,
+                PluginInstall::class,
+                PluginUpdate::class,
+                PluginEnable::class,
+                PluginDisable::class,
+                PluginUninstall::class,
+                PluginLink::class,
                 PluginMakeModel::class,
                 PluginMakeMigration::class,
                 PluginMakeController::class,
@@ -796,6 +817,8 @@ class CreopseServiceProvider extends ServiceProvider
         });
 
         // Discover all plugins
+        // Read again by each job of a worker
+        $this->app->scoped(PluginSettings::class);
         $this->app->singleton(PluginManager::class, fn ($app) => new PluginManager($app));
 
         $manager = $this->app->make(PluginManager::class);

@@ -377,7 +377,8 @@ class MediaFileController extends Controller
      */
     public function forceDestroyAll()
     {
-        MediaFile::onlyTrashed()->forceDelete();
+        // One by one, for those that follow what happens to the files
+        MediaFile::onlyTrashed()->eachById(fn (MediaFile $file) => $file->forceDelete());
 
         return $this->sendResponse(
             null,

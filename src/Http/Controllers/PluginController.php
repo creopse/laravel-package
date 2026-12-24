@@ -2,12 +2,14 @@
 
 namespace Creopse\Creopse\Http\Controllers;
 
+use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Exceptions\PluginException;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\PluginManager;
 use Creopse\Creopse\Services\PluginInstaller;
+use Creopse\Creopse\Services\PluginSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -20,7 +22,7 @@ class PluginController extends Controller
         'id', 'name', 'description', 'version', 'pages', 'navIcon', 'indexPageName',
         'dashboard', 'settings', 'mode', 'development', 'active', 'hasBackend', 'hasFrontend',
         // Written by the build of the plugin
-        'framework', 'modules', 'styles', 'needs',
+        'framework', 'modules', 'styles', 'needs', 'devUrl',
     ];
 
     public function __construct(protected PluginManager $manager, protected PluginInstaller $installer) {}
@@ -46,14 +48,42 @@ class PluginController extends Controller
 
         return $this->sendResponse(
             collect($this->installed())
-                ->filter(fn (array $plugin) => $plugin['active'] && $plugin['hasFrontend'] && ! $plugin['error'])
+                ->filter(fn (array $plugin) => $plugin['active'] && ($plugin['hasFrontend'] || ! empty($plugin['settings']['fields'])) && ! $plugin['error'])
                 ->map(fn (array $plugin) => array_filter(
-                    $plugin,
+                    $this->withinRightsOf($user, $plugin),
                     fn (string $field) => in_array($field, self::PANEL_FIELDS, true),
                     ARRAY_FILTER_USE_KEY
                 ))
                 ->values()
         );
+    }
+
+    /**
+     * Leave out what the account may not open. A page that names no permission is for those
+     * who manage the content.
+     *
+     * @param  array<string, mixed>  $plugin
+     * @return array<string, mixed>
+     */
+    private function withinRightsOf(User $user, array $plugin): array
+    {
+        $isOpen = fn (?array $part, ?PermissionList $default) => ! ($permissions = (array) ($part['permission'] ?? $default?->value))
+            || $user->canAny($permissions);
+
+        [$shown, $hidden] = collect($plugin['pages'] ?? [])
+            ->partition(fn (array $page) => $isOpen($page, PermissionList::MANAGE_CONTENT));
+        $modules = $hidden->map(fn (array $page) => './'.$page['name']);
+
+        if (! $isOpen($plugin['dashboard'] ?? null, null)) {
+            $modules->push('./PluginDashboard');
+        }
+
+        if (! $isOpen($plugin['settings'] ?? null, PermissionList::MANAGE_APP_SETTINGS)) {
+            $modules->push('./PluginSettings');
+            unset($plugin['settings']);
+        }
+
+        return ['pages' => $shown->values()->all(), 'modules' => Arr::except($plugin['modules'] ?? [], $modules->all())] + $plugin;
     }
 
     /**
@@ -81,23 +111,37 @@ class PluginController extends Controller
 
             $data = json_decode(file_get_contents($pluginJsonPath), true);
 
-            if (json_last_error() !== JSON_ERROR_NONE) {
+            if (! is_array($data) || empty($data['id'])) {
                 continue;
             }
 
-            // Sanitized id is the canonical id for all operations
-            $pluginId = $this->manager->sanitizeId($data['id']);
-            $data['id'] = $pluginId;
-            $data['active'] = $this->manager->isActive($pluginId);
-            $data['hasBackend'] = true;
-            $data['hasFrontend'] = is_dir(public_path("creopse/plugins/$pluginId"));
-            $data['error'] = $this->manager->errorOf($pluginId);
-            $data = $this->mergeDevManifest($data);
-
-            $pluginsData[] = $data;
+            $pluginsData[] = $this->describe($data);
         }
 
         return $pluginsData;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  its plugin.json
+     * @return array<string, mixed>
+     */
+    private function describe(array $data): array
+    {
+        // Sanitized id is the canonical id for all operations
+        $id = $data['id'] = $this->manager->sanitizeId($data['id']);
+        $built = $this->installer->frontendPath($id);
+
+        $data['active'] = $this->manager->isActive($id);
+        $data['hasBackend'] = true;
+        $data['hasFrontend'] = is_dir($built);
+        $data['error'] = $this->manager->errorOf($id);
+
+        // An archive has both in its plugin.json. A folder that is linked has not
+        if (empty($data['modules']) && is_file("$built/manifest.json")) {
+            $data += json_decode((string) file_get_contents("$built/manifest.json"), true) ?? [];
+        }
+
+        return $this->mergeDevManifest($data);
     }
 
     /**
@@ -113,15 +157,7 @@ class PluginController extends Controller
             return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
 
-        $data = json_decode(file_get_contents($pluginJsonPath), true);
-        $data['id'] = $pluginId;
-        $data['active'] = $this->manager->isActive($pluginId);
-        $data['hasBackend'] = true;
-        $data['hasFrontend'] = is_dir(public_path("creopse/plugins/$pluginId"));
-        $data['error'] = $this->manager->errorOf($pluginId);
-        $data = $this->mergeDevManifest($data);
-
-        return $this->sendResponse($data);
+        return $this->sendResponse($this->describe(json_decode(file_get_contents($pluginJsonPath), true)));
     }
 
     /**
@@ -179,9 +215,10 @@ class PluginController extends Controller
     }
 
     /**
-     * Uninstall a plugin, with its tables and its permissions.
+     * Uninstall a plugin, with its tables, its settings and its permissions unless
+     * `keep_data` asks to leave them.
      */
-    public function uninstall(string $pluginId): JsonResponse
+    public function uninstall(Request $request, string $pluginId): JsonResponse
     {
         $pluginId = $this->manager->sanitizeId($pluginId);
 
@@ -189,9 +226,8 @@ class PluginController extends Controller
             return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
 
-        return $this->attempt(function () use ($pluginId) {
-            $this->manager->checkDependents($pluginId);
-            $this->installer->uninstall($pluginId);
+        return $this->attempt(function () use ($request, $pluginId) {
+            $this->installer->uninstall($pluginId, $request->boolean('keep_data'));
 
             return $this->sendResponse(['status' => 'uninstalled', 'id' => $pluginId]);
         });
@@ -203,9 +239,8 @@ class PluginController extends Controller
     public function enable(string $pluginId): JsonResponse
     {
         $pluginId = $this->manager->sanitizeId($pluginId);
-        $path = $this->installer->backendPath($pluginId);
 
-        if (! is_dir($path)) {
+        if (! is_dir($this->installer->backendPath($pluginId))) {
             return $this->sendResponse('Plugin not found.', ResponseStatusCode::NOT_FOUND);
         }
 
@@ -213,14 +248,8 @@ class PluginController extends Controller
             return $this->sendResponse('Plugin already enabled.', ResponseStatusCode::CONFLICT);
         }
 
-        return $this->attempt(function () use ($pluginId, $path) {
-            $manifest = $this->manager->readManifest($path);
-            $this->manager->checkCoreVersion($manifest);
-            $this->manager->checkDependencies($manifest);
-            $this->manager->checkDependencies($manifest, $this->installer->tryOut($pluginId, stays: true));
-
-            $this->manager->setActive($pluginId, true);
-            $this->installer->refresh();
+        return $this->attempt(function () use ($pluginId) {
+            $this->installer->enable($pluginId);
 
             return $this->sendResponse(['status' => 'enabled', 'id' => $pluginId]);
         });
@@ -238,12 +267,49 @@ class PluginController extends Controller
         }
 
         return $this->attempt(function () use ($pluginId) {
-            $this->manager->checkDependents($pluginId);
-            $this->manager->setActive($pluginId, false);
-            $this->installer->refresh();
+            $this->installer->disable($pluginId);
 
             return $this->sendResponse(['status' => 'disabled', 'id' => $pluginId]);
         });
+    }
+
+    /**
+     * The settings that a plugin declares in its plugin.json, with their values.
+     */
+    public function settings(Request $request, PluginSettings $settings, string $pluginId): JsonResponse
+    {
+        $this->authorizeSettings($request, $pluginId);
+
+        return $this->sendResponse($settings->forPanel($pluginId));
+    }
+
+    /**
+     * Store the settings of a plugin. Those left out stay as they are.
+     */
+    public function saveSettings(Request $request, PluginSettings $settings, string $pluginId): JsonResponse
+    {
+        $this->authorizeSettings($request, $pluginId);
+        // A list: the names of the settings must not be changed as the keys of a request are
+        $request->validate(['values' => 'required|array', 'values.*.key' => 'required|string']);
+
+        $settings->save($pluginId, array_column($request->input('values'), 'value', 'key'));
+
+        return $this->sendResponse($settings->forPanel($pluginId));
+    }
+
+    /**
+     * For those who change the settings of the site, or who have the permission that the
+     * plugin asks for instead.
+     */
+    private function authorizeSettings(Request $request, string $pluginId): void
+    {
+        $settings = $this->manager->manifestOf($pluginId)['settings'] ?? [];
+
+        abort_if(empty($settings['fields']) || ! $this->manager->isActive($pluginId), ResponseStatusCode::NOT_FOUND->value);
+        abort_unless(
+            $request->user()->canAny((array) ($settings['permission'] ?? PermissionList::MANAGE_APP_SETTINGS->value)),
+            ResponseStatusCode::FORBIDDEN->value,
+        );
     }
 
     /**
@@ -252,7 +318,7 @@ class PluginController extends Controller
     private function withArchive(Request $request, callable $action): JsonResponse
     {
         return $this->attempt(function () use ($request, $action) {
-            [$path, $manifest] = $this->installer->open($request->file('plugin'));
+            [$path, $manifest] = $this->installer->open($request->file('plugin')->getPathname());
 
             try {
                 return $action($path, $manifest);
@@ -288,26 +354,25 @@ class PluginController extends Controller
     // -------------------------------------------------------------------------
 
     /**
-     * A plugin under development is read from its development server, when its plugin.json
-     * says where it is. The fields of the backend win over those of the manifest it gives.
+     * A plugin under development is read from its development server, while it runs. The fields of the backend win over those of the manifest it gives.
      *
      * Only for an active plugin: the panel shows nothing of the others, and a server that
      * does not answer holds the request.
      */
     protected function mergeDevManifest(array $data): array
     {
-        if (empty($data['frontend_dev_url']) || ! $data['active']) {
+        if (! $data['active'] || ! $url = $this->devServer($data)) {
             return $data;
         }
 
         // A server on this machine has a certificate of its own, that nobody signed
-        $host = parse_url($data['frontend_dev_url'], PHP_URL_HOST);
+        $host = parse_url($url, PHP_URL_HOST);
         $isLocal = in_array($host, ['localhost', '127.0.0.1', '[::1]'], true) || Str::endsWith((string) $host, ['.localhost', '.test']);
 
         try {
             $manifest = \Http::connectTimeout(1)->timeout(2)
                 ->withOptions(['verify' => ! $isLocal])
-                ->get(rtrim($data['frontend_dev_url'], '/').'/@creopse/manifest.json')
+                ->get(rtrim($url, '/').'/@creopse/manifest.json')
                 ->throw()
                 ->json();
         } catch (\Throwable) {
@@ -322,6 +387,19 @@ class PluginController extends Controller
         // What was built before says nothing of the files being written
         $data = Arr::except($data, ['pages', 'navIcon', 'indexPageName', 'dashboard', 'settings', 'mode', 'development', 'framework', 'modules', 'styles', 'needs']);
 
-        return ['hasFrontend' => true] + $data + $manifest;
+        return ['hasFrontend' => true, 'devUrl' => rtrim($url, '/').'/'] + $data + $manifest;
+    }
+
+    /**
+     * Written by the development server in the folder of the plugin, as Laravel does for
+     * the site. One on another machine is given in the plugin.json.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function devServer(array $data): ?string
+    {
+        $file = $this->installer->backendPath($data['id']).'/.hot';
+
+        return (is_file($file) ? trim((string) file_get_contents($file)) : null) ?: $data['frontend_dev_url'] ?? null;
     }
 }

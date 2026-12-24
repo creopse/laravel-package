@@ -10,6 +10,7 @@ use Creopse\Creopse\Models\AppSetting;
 use Creopse\Creopse\Services\AppSettingRules;
 use Creopse\Creopse\Services\Backups\Backups;
 use Creopse\Creopse\Services\LoginCodes;
+use Creopse\Creopse\Services\PluginSettings;
 use Creopse\Creopse\Services\Translator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,8 +45,11 @@ class AppSettingController extends Controller
         // Only those who set the translation API keys get them. The others
         // are told that texts can be translated: the server does it.
         $settings = $user->can(PermissionList::MANAGE_APP_SETTINGS->value)
-            ? AppSetting::all()
-            : AppSetting::where('key', 'not like', 'translation.%')->get();
+            ? AppSetting::query()
+            : AppSetting::where('key', 'not like', 'translation.%');
+
+        // A plugin has its own screen, and may ask for another permission
+        $settings = $settings->where('key', 'not like', PluginSettings::PREFIX.'%')->get();
 
         if ($user->canAny(self::TRANSLATION_PERMISSIONS)) {
             $settings->push(new AppSetting([
@@ -79,6 +83,7 @@ class AppSettingController extends Controller
                 // Told by the server
                 'translation.available',
             ])
+            ->reject(fn ($value, $key) => str_starts_with($key, PluginSettings::PREFIX))
             ->all();
 
         if ($errors = AppSettingRules::errors($settings)) {

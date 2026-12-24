@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -200,43 +201,47 @@ class ArticleController extends Controller
     {
         $request->validated();
 
-        $newsArticle = NewsArticle::create([
-            'title' => $request->input('title'),
-            'summary' => $request->input('summary'),
-            'content' => $request->input('content'),
-            'featured_image' => $request->input('featured_image'),
-            'legend' => $request->input('legend'),
-            'allow_comments' => $request->input('allow_comments'),
-            'is_headline' => $request->input('is_headline'),
-            'status' => $request->input('status'),
-            'published_at' => $request->input('published_at'),
-            'publisher_id' => $request->input('publisher_id'),
-            'author_id' => $request->input('author_id'),
-        ]);
+        $newsArticle = DB::transaction(function () use ($request) {
+            $newsArticle = NewsArticle::create([
+                'title' => $request->input('title'),
+                'summary' => $request->input('summary'),
+                'content' => $request->input('content'),
+                'featured_image' => $request->input('featured_image'),
+                'legend' => $request->input('legend'),
+                'allow_comments' => $request->input('allow_comments'),
+                'is_headline' => $request->input('is_headline'),
+                'status' => $request->input('status'),
+                'published_at' => $request->input('published_at'),
+                'publisher_id' => $request->input('publisher_id'),
+                'author_id' => $request->input('author_id'),
+            ]);
 
-        if ($request->has('tags')) {
-            $tags = $request->input('tags');
-            $tagIds = [];
+            if ($request->has('tags')) {
+                $tags = $request->input('tags');
+                $tagIds = [];
 
-            foreach ($tags as $tag) {
-                if (is_numeric($tag)) {
-                    $tagIds[] = $tag;
-                } else {
-                    $newTag = NewsTag::firstOrCreate([
-                        'name' => '{ "en": "'.$tag.'", "fr": "'.$tag.'" }',
-                    ]);
-                    $tagIds[] = $newTag->id;
+                foreach ($tags as $tag) {
+                    if (is_numeric($tag)) {
+                        $tagIds[] = $tag;
+                    } else {
+                        $newTag = NewsTag::firstOrCreate([
+                            'name' => '{ "en": "'.$tag.'", "fr": "'.$tag.'" }',
+                        ]);
+                        $tagIds[] = $newTag->id;
+                    }
                 }
+
+                $newsArticle->tags()->sync($tagIds);
             }
 
-            $newsArticle->tags()->sync($tagIds);
-        }
+            if ($request->has('categories')) {
+                $newsArticle->categories()->sync($request->input('categories'));
+            }
 
-        if ($request->has('categories')) {
-            $newsArticle->categories()->sync($request->input('categories'));
-        }
+            $this->history()->start(ContentHistory::ARTICLE, $newsArticle);
 
-        $this->history()->start(ContentHistory::ARTICLE, $newsArticle);
+            return $newsArticle;
+        });
 
         return $this->sendResponse(
             new ArticleResource($newsArticle->load(['categories', 'tags'])),
