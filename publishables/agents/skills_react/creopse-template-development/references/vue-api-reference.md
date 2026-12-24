@@ -105,7 +105,7 @@ const helper = useHelper()
 | `updateLang` | `(val: string, reload?: boolean, updateUserPrefs?: boolean) => Promise<void>` | Sets the language (localStorage, updates user preferences, optional reload). |
 | `detectSocialNetwork` | `(url: string) => { name: string; icon: string } \| null` | Detects the social network of a URL. |
 | `socialNetworks` | `{ name: string; icon: string }[]` | List of supported networks. |
-| `ckEditorToolbarItems` | `string[]` | CKEditor toolbar items. |
+| `ckEditorToolbarItems` | `string[]` | Toolbar items of the text editor. |
 | `displayFormErrors` | `(errors: any, displayError: (message: string) => void) => void` | Displays form errors via a callback. |
 | `openLink` | `(entity: string \| number) => void` | Opens a link (menu id, URL, or Inertia route). |
 | `languages` | `Language[]` | Available languages (`fr`, `en`). |
