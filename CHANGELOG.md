@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.1
+
+The panel is easier to read, and no longer asks an outside service for its icons.
+
+```bash
+composer require "creopse/creopse:^0.6.1" -W
+php artisan creopse:update
+```
+
+Only the panel changes: no migration, and nothing to do in the files of the site.
+
+### Fixed
+
+- **The main color of the panel was too light to be read**, as a text and on the buttons. A shade of it, worked out from the color chosen in the settings, is now used there. The logo and the switches keep the color itself.
+- The orange, green, blue and red buttons had the same defect in the light theme, and so did small grey texts in the dark theme.
+- **The icons of the panel are part of it.** The browser asked `api.iconify.design` for them, so they were missing without access to it. The icons picked for a content, and those of the plugins and of the site, still come from there.
+
 ## 0.6.0
 
 The comments and the newsletter checked before they count, and many repairs of the panel.
