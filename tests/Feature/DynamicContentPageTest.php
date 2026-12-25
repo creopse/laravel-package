@@ -91,3 +91,14 @@ it('falls back to the item title when the title field is empty', function () {
 
     $this->get('/legal/ssh')->assertOk()->assertJsonPath('props.meta.title', 'SSH terms - Acme');
 });
+
+it('gives the page of an unknown address what every page needs to show', function () {
+    $this->get('/no/such/address')
+        ->assertNotFound()
+        ->assertJsonPath('component', 'NotFound')
+        ->assertJsonPath('props.config.app.apiUrl', config('app.url').'/api')
+        ->assertJsonStructure(['props' => [
+            'config' => ['app', 'frontend' => ['storageEncryptionKey', 'langKey']],
+            'appInformation', 'menus', 'menuLocations', 'contentModels', 'permalinks', 'defaultMeta',
+        ]]);
+});

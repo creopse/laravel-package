@@ -86,27 +86,12 @@ use Creopse\Creopse\Http\Middleware\EnsureAccountIsActive;
 use Creopse\Creopse\Http\Middleware\EnsureEmailIsVerified;
 use Creopse\Creopse\Http\Middleware\EnsureInstallationInProgress;
 use Creopse\Creopse\Http\Middleware\LogSessionHistory;
-use Creopse\Creopse\Http\Resources\Ads\AdIdentifierResource;
-use Creopse\Creopse\Http\Resources\Ads\AdResource;
-use Creopse\Creopse\Http\Resources\Content\ContentModelResource;
-use Creopse\Creopse\Http\Resources\Content\MenuItemGroupResource;
-use Creopse\Creopse\Http\Resources\Content\MenuLocationResource;
-use Creopse\Creopse\Http\Resources\Content\MenuResource;
-use Creopse\Creopse\Http\Resources\UserResource;
-use Creopse\Creopse\Models\Ad;
-use Creopse\Creopse\Models\AdIdentifier;
-use Creopse\Creopse\Models\AppInformation;
-use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\LoginCode;
 use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\Menu;
-use Creopse\Creopse\Models\MenuItem;
-use Creopse\Creopse\Models\MenuItemGroup;
-use Creopse\Creopse\Models\MenuLocation;
 use Creopse\Creopse\Models\NewsletterEmail;
 use Creopse\Creopse\Models\TrustedDevice;
 use Creopse\Creopse\Models\User;
-use Creopse\Creopse\Models\VideoSetting;
 use Creopse\Creopse\Observers\ContentObserver;
 use Creopse\Creopse\Services\PluginSettings;
 use Creopse\Creopse\Traits\DetectsLaravelVersion;
@@ -263,7 +248,8 @@ class CreopseServiceProvider extends ServiceProvider
         $exceptionHandler
             ->renderable(function (NotFoundHttpException $e, Request $request) {
                 if (! Functions::isApiRequest($request)) {
-                    $appInformation = AppInformation::all();
+                    $siteProps = Http\Middleware\HandleInertiaRequests::siteProps($request);
+                    $appInformation = $siteProps['appInformation'];
 
                     $nameItem = $appInformation->firstWhere('key', 'name');
                     $name = $nameItem ? $nameItem->value : config('app.name');
@@ -271,14 +257,8 @@ class CreopseServiceProvider extends ServiceProvider
                     $iconItem = $appInformation->firstWhere('key', 'icon');
                     $icon = $iconItem && $iconItem->value ? (Str::isUrl($iconItem->value, ['http', 'https']) ? $iconItem->value : Storage::disk('public')->url($iconItem->value)) : asset('assets/images/creopse/icon.svg');
 
-                    $channelIdItem = VideoSetting::where('key', 'youtubeChannelId')->first();
-
                     return Inertia::render('NotFound', [
-                        'appLocale' => app()->getLocale(),
-                        'appFallbackLocale' => app()->getFallbackLocale(),
-                        'userData' => $request->user() instanceof User ? new UserResource($request->user()->load(['profile', 'roles', 'permissions'])) : null,
-                        'isUserLoggedIn' => $request->user() !== null,
-                        'appInformation' => AppInformation::all(),
+                        ...$siteProps,
                         'url' => $request->url(),
                         'defaultMeta' => [
                             'title' => Lang::get('Error 404 - Page not found').' - '.$name,
@@ -287,26 +267,6 @@ class CreopseServiceProvider extends ServiceProvider
                             'image' => $icon,
                             'favicon' => $icon,
                         ],
-                        'adIdentifiers' => AdIdentifierResource::collection(
-                            AdIdentifier::all()
-                        ),
-                        'ads' => AdResource::collection(
-                            Ad::all()
-                        ),
-                        'menus' => MenuResource::collection(
-                            Menu::all()->load(['items'])
-                                ->tap(fn ($menus) => MenuItem::loadContentsFor($menus->flatMap->items, $request->user('sanctum')))
-                        ),
-                        'menuLocations' => MenuLocationResource::collection(
-                            MenuLocation::all()
-                        ),
-                        'menuItemGroups' => MenuItemGroupResource::collection(
-                            MenuItemGroup::all()
-                        ),
-                        'contentModels' => ContentModelResource::collection(
-                            ContentModel::all()
-                        ),
-                        'youtubeChannelId' => $channelIdItem ? $channelIdItem->value : null,
                     ])->toResponse($request)->setStatusCode(404);
                 }
             });

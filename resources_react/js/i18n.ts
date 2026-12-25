@@ -1,7 +1,7 @@
 // resources/js/i18n.ts
 import axios from 'axios'
 import i18n from 'i18next'
-import type {BackendModule, ReadCallback} from 'i18next';
+import type { BackendModule, ReadCallback } from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
@@ -10,7 +10,9 @@ interface TranslationData {
 }
 
 interface LaravelTranslationResponse {
-  [namespace: string]: TranslationData
+  data: {
+    [namespace: string]: TranslationData
+  }
 }
 
 interface I18nConfig {
@@ -31,8 +33,8 @@ function createLaravelBackend(apiUrl: string): BackendModule {
           headers: { Authorization: `Bearer null` },
         })
         .then((response) => {
-          const translations = response.data[namespace] || response.data
-          callback(null, translations)
+          const translations = response.data.data
+          callback(null, translations[namespace] || translations)
         })
         .catch((error) => {
           console.error('Error loading translations:', error)
