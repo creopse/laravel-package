@@ -186,6 +186,42 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
+@iconify-json/carbon@1.2.30
+Licence: Apache-2.0
+https://icon-sets.iconify.design/carbon/
+
+--------------------------------------------------------------------------------
+
+@iconify-json/fa-brands@1.2.2
+Licence: CC-BY-4.0
+https://icon-sets.iconify.design/fa-brands/
+
+--------------------------------------------------------------------------------
+
+@iconify-json/fa-solid@1.2.2
+Licence: CC-BY-4.0
+https://icon-sets.iconify.design/fa-solid/
+
+--------------------------------------------------------------------------------
+
+@iconify-json/fa6-brands@1.2.6
+Licence: CC-BY-4.0
+https://icon-sets.iconify.design/fa6-brands/
+
+--------------------------------------------------------------------------------
+
+@iconify-json/ic@1.2.4
+Licence: Apache-2.0
+https://icon-sets.iconify.design/ic/
+
+--------------------------------------------------------------------------------
+
+@iconify-json/mdi@1.2.3
+Licence: Apache-2.0
+https://icon-sets.iconify.design/mdi/
+
+--------------------------------------------------------------------------------
+
 @iconify/react@6.0.5
 Licence: MIT
 https://iconify.design/
