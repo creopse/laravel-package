@@ -10,3 +10,8 @@ minimumReleaseAge: 0
 
 publicHoistPattern:
   - '@inertiajs/core'
+
+# svgo asks for versions of these two that have known denial of service issues
+overrides:
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0
