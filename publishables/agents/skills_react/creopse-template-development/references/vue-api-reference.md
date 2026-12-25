@@ -189,7 +189,7 @@ const news = useNews()
 | `loadArticlesCountByStatus` | `(status: NewsArticleStatus) => Promise<number>` | Count by status. |
 | `loadArticlesCountByAuthor` | `(id: number) => Promise<number>` | Count by author. |
 | `loadComments` | `(params: CommentsQueryParams) => Promise<PaginatedComments>` | Paginated comments (`/news-comments`). |
-| `addComment` | `(comment: NewsCommentModel, successCallback?, errorCallback?) => Promise<Response<any>>` | Adds a comment (`POST /news-comments`). |
+| `addComment` | `(comment: NewsCommentModel, successCallback?, errorCallback?) => Promise<Response<any>>` | Adds a comment (`POST /news-comments`). `result.data.isAwaitingApproval` is `true` when the comment waits for an approval. |
 
 ### `useVideo()`
 
@@ -216,7 +216,7 @@ const newsletter = useNewsletter()
 | Member | Type / Signature | Description |
 | --- | --- | --- |
 | `isLoading` | `Ref<boolean>` | Loading state. |
-| `subscribeEmail` | `(email: string, successCallback?, errorCallback?) => Promise<void>` | Subscribes by email (`POST newsletter/emails`). |
+| `subscribeEmail` | `(email: string, successCallback?, errorCallback?) => Promise<void>` | Subscribes by email (`POST newsletter/emails`). The success callback gets `{ needsConfirmation }`: when `true`, the visitor still has to use the link sent by email, so say it in the form. |
 | `subscribePhone` | `(phone: string, successCallback?, errorCallback?) => Promise<void>` | Subscribes by phone (spaces stripped, `POST newsletter/phones`). |
 
 ### `useSetup()`
