@@ -99,7 +99,8 @@ class HandleInertiaRequests extends Middleware
 
         // Load extra information
 
-        $appInformation = AppInformation::all();
+        $siteProps = self::siteProps($request);
+        $appInformation = $siteProps['appInformation'];
 
         $nameItem = $appInformation->firstWhere('key', 'name');
         $name = $nameItem ? $nameItem->value : config('app.name');
@@ -112,9 +113,31 @@ class HandleInertiaRequests extends Middleware
 
         $title = isset($menuItem) ? (Functions::trans($menuItem->title).' - '.$name) : $name;
 
+        return array_merge(parent::share($request), [
+            ...$siteProps,
+            'pageData' => $pageData,
+            'sectionData' => $sectionData,
+            'defaultMeta' => [
+                'title' => $title,
+                'description' => $description,
+                'url' => $request->url(),
+                'image' => $icon,
+                'favicon' => $icon,
+            ],
+        ]);
+    }
+
+    /**
+     * What every page of the site needs, whatever its route: a page that has
+     * none, such as the one of an unknown address, gives them itself.
+     *
+     * @return array<string, mixed>
+     */
+    public static function siteProps(Request $request): array
+    {
         $channelIdItem = VideoSetting::where('key', 'youtubeChannelId')->first();
 
-        return array_merge(parent::share($request), [
+        return [
             'config' => [
                 'app' => [
                     'name' => config('app.name'),
@@ -133,17 +156,8 @@ class HandleInertiaRequests extends Middleware
             'appLocale' => app()->getLocale(),
             'appFallbackLocale' => app()->getFallbackLocale(),
             'userData' => $request->user() instanceof User ? new UserResource($request->user()->load(['profile', 'roles', 'permissions'])) : null,
-            'appInformation' => $appInformation,
+            'appInformation' => AppInformation::all(),
             'isUserLoggedIn' => $request->user() !== null,
-            'pageData' => $pageData,
-            'sectionData' => $sectionData,
-            'defaultMeta' => [
-                'title' => $title,
-                'description' => $description,
-                'url' => $request->url(),
-                'image' => $icon,
-                'favicon' => $icon,
-            ],
             'adIdentifiers' => AdIdentifierResource::collection(
                 AdIdentifier::all()
             ),
@@ -163,7 +177,6 @@ class HandleInertiaRequests extends Middleware
             'contentModels' => ContentModelResource::collection(
                 ContentModel::all()
             ),
-
             'permalinks' => PermalinkResource::collection(
                 Permalink::with(['content' => function (MorphTo $morphTo) {
                     $morphTo->constrain([
@@ -171,8 +184,7 @@ class HandleInertiaRequests extends Middleware
                     ]);
                 }])->get()
             ),
-
             'youtubeChannelId' => $channelIdItem ? $channelIdItem->value : null,
-        ]);
+        ];
     }
 }
