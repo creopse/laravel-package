@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.3
+
+The guided tour of the panel changes library, and the dependencies of the panel are up to date.
+
+```bash
+composer require "creopse/creopse:^0.6.3" -W
+php artisan creopse:update
+```
+
+Only the panel changes: no migration, and nothing to do in the files of the site.
+
+### Changed
+
+- The guided tour is shown by driver.js, under MIT, instead of shepherd.js, whose current versions are under AGPL. Its steps, texts and buttons are the same.
+
+### Fixed
+
+- The guided tour follows what the screen shows when it starts. The contents and the media library set its steps one second after they opened, even if they were still loading.
+- In the dark theme, the arrow of the bubbles was white. It has the color of the bubble.
+- The last bubble of the media library no longer covers the top bar, and the tour closes when its screen is left.
+- The panel no longer holds the versions of its dependencies that have known security issues.
+
 ## 0.6.2
 
 The page of an unknown address shows again, and a React site finds its translations.
