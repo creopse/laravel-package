@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.2
+
+The page of an unknown address shows again, and a React site finds its translations.
+
+```bash
+composer require "creopse/creopse:^0.6.2" -W
+php artisan creopse:update
+```
+
+No migration, and the panel does not change.
+
+### Check after upgrading
+
+- **The four texts of the 404 page** may be missing from the `lang` folder of the site, which then shows them in English. Add them to `lang/fr.json`, then build the site again:
+
+  ```json
+  "BACK TO HOME": "RETOUR À L'ACCUEIL",
+  "Error 404": "Erreur 404",
+  "Oops! The page you are looking for does not exist. It might have been moved or deleted.": "Oups ! La page que vous cherchez n'existe pas. Elle a peut-être été déplacée ou supprimée.",
+  "Page Not Found!": "Page introuvable !"
+  ```
+
+- **A React site already created** has to replace its `resources/js/i18n.ts` with [that of the package](resources_react/js/i18n.ts), then be built again. Without it, its texts stay as they are written in the code.
+- Code that reads `GET /api/translations/{locale}` finds the keys as they are written in the files of the site. See "Changed".
+
+### Changed
+
+- `GET /api/translations/{locale}` no longer rewrites the keys: `Page Not Found!` was given as `pageNotFound!`, and `my_key` as `myKey`.
+
+### Fixed
+
+- **An unknown address showed a blank page**, on the Vue and the React sites. It shows the 404 page of the site.
+- **The translations of a React site were never shown.** The site looked for them in the wrong place of the answer, and the API had changed their keys.
+- A new site starts with up-to-date development tools, without the versions that have known security issues.
+
 ## 0.6.1
 
 The panel is easier to read, and no longer asks an outside service for its icons.
