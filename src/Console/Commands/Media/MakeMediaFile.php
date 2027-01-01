@@ -20,6 +20,7 @@ class MakeMediaFile extends CreopseCommand
         {path : Local path to the file to upload}
         {--folder=uploads : Storage folder}
         {--filename= : Override the display name (defaults to the original filename)}
+        {--alt= : What the image shows: a text, in the language of the site, or JSON with one text per language}
         {--metadata= : JSON for additional_metadata, inline or @path/to/file.json, merged with auto-extracted image metadata}
         {--sender= : ID of the user this upload is attributed to}
         {--alias=creopse:add-media}';
@@ -75,6 +76,7 @@ class MakeMediaFile extends CreopseCommand
             'size' => $result['size'],
             'extension' => $extension,
             'type' => $result['type'],
+            'alt' => $this->alt(),
             'sender_id' => $this->option('sender'),
             'additional_metadata' => array_merge($extraMetadata, $result['metadata']),
         ]);
@@ -82,5 +84,12 @@ class MakeMediaFile extends CreopseCommand
         $this->info("Media file uploaded successfully (id: {$mediaFile->id}, path: {$result['path']}).");
 
         return self::SUCCESS;
+    }
+
+    private function alt(): ?string
+    {
+        $alt = $this->option('alt');
+
+        return $alt === null || is_array(json_decode($alt, true)) ? $alt : json_encode([app()->getLocale() => $alt], JSON_UNESCAPED_UNICODE);
     }
 }

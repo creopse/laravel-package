@@ -11,6 +11,9 @@
     $title = $meta('title');
     $description = $meta('description');
     $image = $meta('image');
+    $imageAlt = collect(data_get($props, 'imageAlts'))
+        ->first(fn ($alt, $path) => str_ends_with((string) $image, '/'.$path));
+    $imageAlt = $imageAlt ? \Creopse\Creopse\Helpers\Functions::trans($imageAlt) : null;
     $isArticle = $meta('type') === 'article';
 
     $information = data_get($props, 'appInformation');
@@ -55,6 +58,9 @@
 <meta property="og:title" content="{{ $title }}" />
 <meta property="og:description" content="{{ $description }}" />
 <meta property="og:image" content="{{ $image }}" />
+@if($imageAlt)
+<meta property="og:image:alt" content="{{ $imageAlt }}" />
+@endif
 <meta property="og:url" content="{{ $url }}" />
 <meta property="og:type" content="{{ $isArticle ? 'article' : 'website' }}" />
 @if($isArticle)

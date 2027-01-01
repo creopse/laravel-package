@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Models;
 
 use Creopse\Creopse\Enums\MediaFileType;
 use Creopse\Creopse\Services\ImageVariants;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +29,21 @@ class MediaFile extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sender_id');
+    }
+
+    /**
+     * What the file shows, one text per language. Empty everywhere, it is not set.
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function alt(): Attribute
+    {
+        return Attribute::make(set: function (?string $value) {
+            $value = trim((string) $value);
+            $texts = json_decode($value, true);
+
+            return $value === '' || (is_array($texts) && ! array_filter($texts, filled(...))) ? null : $value;
+        });
     }
 
     /**

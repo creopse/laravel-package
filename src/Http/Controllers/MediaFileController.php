@@ -243,6 +243,27 @@ class MediaFileController extends Controller
     }
 
     /**
+     * Change what is said of a file, not the file itself.
+     */
+    public function update(Request $request, MediaFile $mediaFile): JsonResponse
+    {
+        $validator = Validator::make($request->all(), ['alt' => ['present', 'nullable', 'string', 'max:5000']]);
+
+        if ($validator->fails()) {
+            return $this->sendResponse(
+                $validator->errors(),
+                ResponseStatusCode::UNPROCESSABLE_ENTITY,
+                'Validation failed',
+                ResponseErrorCode::FORM_INVALID_DATA
+            );
+        }
+
+        $mediaFile->update(['alt' => $request->input('alt')]);
+
+        return $this->sendResponse(new MediaFileResource($mediaFile), ResponseStatusCode::OK, 'Media file updated successfully');
+    }
+
+    /**
      * Replaces a media file with a new file and updates the corresponding MediaFile record in the database.
      *
      * @param  Request  $request  The HTTP request object containing the new file to replace the existing file.
