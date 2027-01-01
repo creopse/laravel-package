@@ -320,6 +320,18 @@ class CreopseServiceProvider extends ServiceProvider
             return Limit::perMinute($limit)->by($by);
         });
 
+        // What the visitors send with the forms of the site. 0 removes a limit.
+        RateLimiter::for('creopse-forms', function (Request $request) {
+            $by = $request->user('sanctum')?->getAuthIdentifier() ?? $request->ip();
+            $perMinute = (int) config('creopse.forms.per_minute', 10);
+            $perHour = (int) config('creopse.forms.per_hour', 60);
+
+            return array_values(array_filter([
+                $perMinute > 0 ? Limit::perMinute($perMinute)->by("minute:{$by}") : null,
+                $perHour > 0 ? Limit::perHour($perHour)->by("hour:{$by}") : null,
+            ]));
+        });
+
         // Load api routes
         Route::group([
             'prefix' => 'api',

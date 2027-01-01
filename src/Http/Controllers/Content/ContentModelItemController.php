@@ -2,13 +2,13 @@
 
 namespace Creopse\Creopse\Http\Controllers\Content;
 
-use Creopse\Creopse\Enums\ContentModel\AccessScope;
 use Creopse\Creopse\Enums\ContentModel\ItemCreatorType;
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Events\Content\UserEntryEvent;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Http\Requests\Content\ContentModelItemRequest;
+use Creopse\Creopse\Http\Requests\Content\UserContentModelItemRequest;
 use Creopse\Creopse\Http\Resources\Content\ContentModelItemResource;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
@@ -16,6 +16,7 @@ use Creopse\Creopse\Services\ContentHistory;
 use Creopse\Creopse\Traits\ProtectsContent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ContentModelItemController extends Controller
 {
@@ -175,11 +176,17 @@ class ContentModelItemController extends Controller
     /**
      * Store a newly created resource in storage by user.
      */
-    public function storeUserItem(Request $request)
+    public function storeUserItem(UserContentModelItemRequest $request)
     {
-        $contentModel = ContentModel::where('name', $request->input('content_model_id'))->first();
+        $contentModel = $request->contentModel();
 
-        if ($contentModel && $contentModel->access_scope == AccessScope::USER_EDITABLE->value) {
+        if ($contentModel?->isUserEditable()) {
+            if ($request->isTrapped()) {
+                Log::info('A form filled by a robot was ignored', ['content_model' => $contentModel->name]);
+
+                // A robot that is refused tries again in another way
+                return $this->sendResponse(null, ResponseStatusCode::CREATED, 'ContentModelItem created successfully');
+            }
 
             $contentModelItem = ContentModelItem::create([
                 'title' => $request->input('title'),
@@ -341,11 +348,9 @@ class ContentModelItemController extends Controller
     /**
      * Update the specified resource in storage by user.
      */
-    public function updateUserItem(Request $request, ContentModelItem $contentModelItem)
+    public function updateUserItem(UserContentModelItemRequest $request, ContentModelItem $contentModelItem)
     {
-        $contentModel = ContentModel::where('id', $contentModelItem->content_model_id)->first();
-
-        if ($contentModel && $contentModel->access_scope == AccessScope::USER_EDITABLE->value) {
+        if ($request->contentModel()?->isUserEditable()) {
             $this->rejectUnlessSubmitter($request, $contentModelItem);
 
             // SEC: open mass assignment let a caller flip is_active to bypass moderation, spoof
@@ -426,9 +431,7 @@ class ContentModelItemController extends Controller
      */
     public function destroyUserItem(Request $request, ContentModelItem $contentModelItem)
     {
-        $contentModel = ContentModel::where('id', $contentModelItem->content_model_id)->first();
-
-        if ($contentModel && $contentModel->access_scope == AccessScope::USER_EDITABLE->value) {
+        if ($contentModelItem->contentModel?->isUserEditable()) {
             $this->rejectUnlessSubmitter($request, $contentModelItem);
 
             $contentModelItem->delete();

@@ -3,6 +3,7 @@
 namespace Creopse\Creopse\Models;
 
 use Creopse\Creopse\Casts\Json;
+use Creopse\Creopse\Enums\ContentModel\AccessScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,6 +27,14 @@ class ContentModel extends Model
         'data_structure' => Json::class,
         'has_permalink' => 'boolean',
     ];
+
+    /**
+     * Whether the visitors of the site can send items, with a form.
+     */
+    public function isUserEditable(): bool
+    {
+        return $this->access_scope === AccessScope::USER_EDITABLE->value;
+    }
 
     /**
      * @return HasMany<ContentModelItem, $this>

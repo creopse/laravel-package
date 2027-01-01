@@ -89,6 +89,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Forms of the Site
+    |--------------------------------------------------------------------------
+    |
+    | What the visitors can send to the user-editable content models. The
+    | limits also count the comments of the news.
+    |
+    | - per_minute, per_hour: how many forms one visitor can send, counted by
+    |   account, or by IP address for a guest. 0 removes the limit. Behind a
+    |   proxy that is not declared as trusted in Laravel, all the visitors have
+    |   the same address, and share the same limit.
+    | - max_size_kb: the largest content of a form, in kilobytes. 0 removes it.
+    | - check_required: refuses a form that leaves a required field empty.
+    |
+    */
+    'forms' => [
+        'per_minute' => env('CREOPSE_FORMS_PER_MINUTE', 10),
+        'per_hour' => env('CREOPSE_FORMS_PER_HOUR', 60),
+        'max_size_kb' => env('CREOPSE_FORMS_MAX_SIZE_KB', 256),
+        'check_required' => env('CREOPSE_FORMS_CHECK_REQUIRED', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Response Compression
     |--------------------------------------------------------------------------
     |

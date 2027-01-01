@@ -54,7 +54,8 @@ Route::get('news-categories/articles', [CategoryController::class, 'indexWithArt
 Route::get('news-categories/articles/{newsCategory?}', [CategoryController::class, 'showWithArticles'])->name('category.articles.index');
 
 // Comments
-Route::apiResource('news-comments', CommentController::class)->only(['index', 'show', 'store']);
+Route::apiResource('news-comments', CommentController::class)->only(['index', 'show']);
+Route::apiResource('news-comments', CommentController::class)->only(['store'])->middleware('throttle:creopse-forms');
 
 // Tags
 Route::apiResource('news-tags', TagController::class)->only(['index', 'show']);
