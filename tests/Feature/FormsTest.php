@@ -286,8 +286,9 @@ it('keeps the messages for those who have the permission', function () {
     $form = savedForm();
     sendContact($this)->assertCreated();
     formEditor(PermissionList::MANAGE_CONTENT);
+    $message = FormMessage::sole();
 
-    foreach ([['get', '/api/form-messages'], ['get', '/api/form-messages/1'], ['get', "/api/forms/{$form->id}/export"], ['post', '/api/form-messages/delete'], ['put', '/api/form-messages']] as [$method, $uri]) {
+    foreach ([['get', '/api/form-messages'], ['get', "/api/form-messages/{$message->id}"], ['get', "/api/forms/{$form->id}/export"], ['post', '/api/form-messages/delete'], ['put', '/api/form-messages']] as [$method, $uri]) {
         $this->json($method, $uri)->assertForbidden();
     }
     expect($this->getJson('/api/forms')->assertOk()->json('data.0'))->not->toHaveKey('messagesCount');
