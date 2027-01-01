@@ -82,6 +82,7 @@ class ContentDiff
                 'tags' => $this->addValue($entries, $name, $name, [], NewsTag::whereKey($value ?? [])->pluck('name')->sort()->values()->all()),
                 'categories' => $this->addValue($entries, $name, $name, [], NewsCategory::whereKey($value ?? [])->pluck('name')->sort()->values()->all()),
                 'related_items' => $this->addValue($entries, $name, $name, [], ContentModelItem::whereKey($value ?? [])->pluck('title')->filter()->sort()->values()->all()),
+                'seo' => $this->addSeo($entries, is_array($value) ? $value : []),
                 'sections' => $this->addValue($entries, $name, $name, [], $this->sectionNames(
                     array_map(fn (array $section) => $section['section_id'], $value ?? []), 'id'
                 )),
@@ -121,6 +122,17 @@ class ContentDiff
                     $this->addValue($entries, "{$name}.{$group}.{$key}", null, [...$labels, $this->labelOf($fields, (string) $key)], $value);
                 }
             }
+        }
+    }
+
+    /**
+     * @param  array<string, array{field: string|null, labels: array<int, string>, lang: string|null, value: mixed}>  $entries
+     * @param  array<string, string|null>  $seo
+     */
+    private function addSeo(array &$entries, array $seo): void
+    {
+        foreach (['title', 'description', 'image'] as $key) {
+            $this->addValue($entries, "seo.{$key}", "seo_{$key}", [], $seo[$key] ?? null);
         }
     }
 

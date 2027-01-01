@@ -40,7 +40,7 @@ class ContentHistory
         self::ARTICLE => ['title', 'summary', 'content', 'featured_image', 'legend', 'allow_comments', 'is_headline'],
         self::ITEM => ['title', 'content_model_data'],
         self::SECTION => ['data', 'settings'],
-        self::PAGE => ['title', 'content', 'sections_order', 'sections_disabled'],
+        self::PAGE => ['title', 'content', 'seo', 'sections_order', 'sections_disabled'],
     ];
 
     public static function sectionKey(int|string|null $pageId, int|string $sectionId, ?string $linkId): string
@@ -228,6 +228,17 @@ class ContentHistory
         return json_encode($sort($one)) === json_encode($sort($other));
     }
 
+    /**
+     * Whether a version is the content as it is now. One kept before an
+     * attribute existed says nothing about it: it had no value then.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    public function holds(ContentVersion $version, array $state): bool
+    {
+        return $this->same($version->state + array_fill_keys(self::ATTRIBUTES[$version->type], null), $state);
+    }
+
     private function limit(): int
     {
         return (int) config('creopse.content_versions', 30);
@@ -238,7 +249,7 @@ class ContentHistory
         $state = $this->state($type, $subject);
         $last = ContentVersion::where('type', $type)->where('key', (string) $key)->latest('id')->first();
 
-        if (! $last || ! $this->same($last->state, $state)) {
+        if (! $last || ! $this->holds($last, $state)) {
             $this->add($type, $key, $state, ['created_at' => $subject->getAttribute('updated_at') ?? now()]);
         }
     }

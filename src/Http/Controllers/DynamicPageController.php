@@ -86,7 +86,8 @@ class DynamicPageController extends Controller
                                 'author' => trim((string) $newsArticle->author?->fullname) ?: null,
                                 'publishedAt' => Carbon::parse($newsArticle->published_at ?? $newsArticle->created_at)->toIso8601String(),
                                 'updatedAt' => $newsArticle->updated_at?->toIso8601String(),
-                                'image' => Functions::replaceEmptySpaces($newsArticle->featured_image_url) ?: asset('assets/images/creopse/icon.svg'),
+                                // Without an image of its own, the one of the page or of the site
+                                ...array_filter(['image' => Functions::replaceEmptySpaces($newsArticle->featured_image_url ?? '')]),
                             ],
                         ]);
                     } else {

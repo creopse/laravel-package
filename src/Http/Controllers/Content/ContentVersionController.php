@@ -29,7 +29,7 @@ class ContentVersionController extends Controller
         $subject = $this->subject($request, $type, $key);
         $current = $this->history->state($type, $subject);
         $versions = $this->history->versions($type, $key);
-        $currentId = $versions->first(fn (ContentVersion $version) => $this->history->same($version->state, $current))?->id;
+        $currentId = $versions->first(fn (ContentVersion $version) => $this->history->holds($version, $current))?->id;
 
         return $this->sendResponse($versions->values()->map(function (ContentVersion $version, int $index) use ($versions, $subject, $currentId) {
             $previous = $versions->values()->get($index + 1);
