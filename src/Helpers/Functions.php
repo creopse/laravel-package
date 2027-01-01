@@ -14,7 +14,7 @@ class Functions
     /**
      * check if array is associative
      *
-     * @param  mixed  $arr
+     * @param  array<mixed>  $arr
      * @return bool
      */
     public static function isAssoc(array $arr)
@@ -117,7 +117,7 @@ class Functions
      * Converts the keys of an array or object to camel case recursively.
      *
      * @param  mixed  $data  The data to convert the keys of.
-     * @return array The converted data with camel case keys.
+     * @return ($data is null ? null : array<mixed>) The converted data with camel case keys.
      */
     public static function convertKeysToCamelCase($data)
     {

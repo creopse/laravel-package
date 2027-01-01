@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources\Ads;
 
+use Creopse\Creopse\Models\AdIdentifier;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin AdIdentifier
+ */
 class AdIdentifierResource extends JsonResource
 {
     /**

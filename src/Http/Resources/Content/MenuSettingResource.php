@@ -3,9 +3,13 @@
 namespace Creopse\Creopse\Http\Resources\Content;
 
 use Creopse\Creopse\Helpers\Functions;
+use Creopse\Creopse\Models\MenuSetting;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin MenuSetting
+ */
 class MenuSettingResource extends JsonResource
 {
     /**

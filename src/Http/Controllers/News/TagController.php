@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Lang;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class TagController extends Controller
 {
@@ -75,7 +76,7 @@ class TagController extends Controller
      * Show the articles of a tag.
      *
      * @param  NewsTag  $newsTag  The tag to show the articles of.
-     * @return Inertia\Response The rendered TagArticles view.
+     * @return Response The rendered TagArticles view.
      */
     public function showTagArticles(Request $request, NewsTag $newsTag)
     {

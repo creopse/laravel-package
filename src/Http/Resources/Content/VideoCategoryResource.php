@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources\Content;
 
+use Creopse\Creopse\Models\VideoCategory;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin VideoCategory
+ */
 class VideoCategoryResource extends JsonResource
 {
     /**

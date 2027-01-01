@@ -19,7 +19,7 @@ class MakeWidget extends CreopseCommand
     /**
      * The console command aliases.
      *
-     * @var array
+     * @var array<string>
      */
     protected $aliases = ['creopse:add-widget'];
 
@@ -73,9 +73,7 @@ class MakeWidget extends CreopseCommand
         $stub = str_replace('{{ name }}', $argName, $stub);
         $stub = str_replace('{{ id }}', Str::kebab($argName).'-widget', $stub);
 
-        File::put($filePath, $stub);
-
-        if (File::exists($filePath)) {
+        if (File::put($filePath, $stub) !== false) {
             $this->info("[$argName] Widget component '$fileName' created successfully.");
         } else {
             $this->warn("[$argName] Widget component '$fileName' could not be created.");

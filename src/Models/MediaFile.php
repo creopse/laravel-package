@@ -35,7 +35,7 @@ class MediaFile extends Model
      */
     public function getMediaUrlAttribute()
     {
-        if (env('APP_ENV') == 'local' || env('APP_ENV') == 'development') {
+        if (app()->environment('local', 'development')) {
             if ($this->foreign_url) {
                 return $this->foreign_url;
             }

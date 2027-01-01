@@ -4,11 +4,11 @@ namespace Creopse\Creopse\Console\Commands;
 
 use Creopse\Creopse\Enums\AccessGuard;
 use Creopse\Creopse\Enums\PermissionList;
+use Creopse\Creopse\Models\Permission;
 use Creopse\Creopse\PluginManager;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 class SyncPermissions extends CreopseCommand

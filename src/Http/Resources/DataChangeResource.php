@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources;
 
+use Creopse\Creopse\Models\DataChange;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin DataChange
+ */
 class DataChangeResource extends JsonResource
 {
     /**

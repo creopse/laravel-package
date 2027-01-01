@@ -185,18 +185,4 @@ class ContentModelController extends Controller
             'ContentModel deleted permanently successfully'
         );
     }
-
-    /**
-     * Restore the specified resource from storage.
-     */
-    public function restore(ContentModel $contentModel)
-    {
-        $contentModel->restore();
-
-        return $this->sendResponse(
-            new ContentModelResource($contentModel),
-            ResponseStatusCode::OK,
-            'ContentModel restored successfully'
-        );
-    }
 }

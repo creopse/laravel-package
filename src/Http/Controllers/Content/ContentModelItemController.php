@@ -461,18 +461,4 @@ class ContentModelItemController extends Controller
             'ContentModelItem deleted permanently successfully'
         );
     }
-
-    /**
-     * Restore the specified resource from storage.
-     */
-    public function restore(ContentModelItem $contentModelItem)
-    {
-        $contentModelItem->restore();
-
-        return $this->sendResponse(
-            new ContentModelItemResource($contentModelItem),
-            ResponseStatusCode::OK,
-            'ContentModelItem restored successfully'
-        );
-    }
 }

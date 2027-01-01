@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources\Access;
 
+use Creopse\Creopse\Models\Permission;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Permission
+ */
 class PermissionResource extends JsonResource
 {
     /**

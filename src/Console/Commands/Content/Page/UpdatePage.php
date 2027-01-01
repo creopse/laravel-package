@@ -22,7 +22,7 @@ class UpdatePage extends CreopseCommand
     /**
      * The console command aliases.
      *
-     * @var array
+     * @var array<string>
      */
     protected $aliases = ['creopse:edit-page'];
 

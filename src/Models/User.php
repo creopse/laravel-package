@@ -49,7 +49,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read Collection<int, PersonalAccessToken> $tokens
  * @property-read int|null $tokens_count
  *
- * @method static \Database\Factories\UserFactory factory($count = null, $state = [])
+ * @method static UserFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder|User newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder|User newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder|User query()
@@ -79,7 +79,7 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'uid',
@@ -100,7 +100,7 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
     /**
      * The attributes that should be hidden for serialization.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $hidden = [
         'password',
@@ -122,7 +122,7 @@ class User extends Authenticatable implements Authorizable, CanResetPassword, Ha
     /**
      * The relationships that should always be loaded.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $with = ['profile', 'place'];
 

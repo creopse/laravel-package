@@ -4,9 +4,13 @@ namespace Creopse\Creopse\Http\Resources;
 
 use Creopse\Creopse\Http\Resources\News\ArticleResource;
 use Creopse\Creopse\Http\Resources\News\CommentResource;
+use Creopse\Creopse\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin User
+ */
 class UserResource extends JsonResource
 {
     /**

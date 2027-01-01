@@ -156,18 +156,4 @@ class PermalinkController extends Controller
             'Permalink deleted permanently successfully'
         );
     }
-
-    /**
-     * Restore the specified resource from storage.
-     */
-    public function restore(Permalink $permalink)
-    {
-        $permalink->restore();
-
-        return $this->sendResponse(
-            new PermalinkResource($permalink),
-            ResponseStatusCode::OK,
-            'Permalink restored successfully'
-        );
-    }
 }

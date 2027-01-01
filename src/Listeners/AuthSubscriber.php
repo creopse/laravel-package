@@ -12,7 +12,6 @@ use Creopse\Creopse\Events\Auth\UserRegisteredEvent;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Notifications\UserAccountActivated;
 use Creopse\Creopse\Notifications\WelcomeUser;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
@@ -79,7 +78,7 @@ class AuthSubscriber implements ShouldQueue
         if ($user) {
             $user->notify(new WelcomeUser($user->id));
 
-            if ($user instanceof MustVerifyEmail && ! $user->hasVerifiedEmail()) {
+            if (! $user->hasVerifiedEmail()) {
                 try {
                     $user->sendEmailVerificationNotification();
                 } catch (\Exception $e) {

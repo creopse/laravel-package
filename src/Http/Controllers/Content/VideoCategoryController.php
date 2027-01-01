@@ -14,6 +14,7 @@ use Creopse\Creopse\Models\VideoItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Lang;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class VideoCategoryController extends Controller
 {
@@ -77,7 +78,7 @@ class VideoCategoryController extends Controller
      * Show the items of a category.
      *
      * @param  VideoCategory  $videoCategory  The category to show the items of.
-     * @return Inertia\Response The rendered CategoryItems view.
+     * @return Response The rendered CategoryItems view.
      */
     public function showCategoryItems(Request $request, VideoCategory $videoCategory)
     {

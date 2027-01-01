@@ -14,7 +14,10 @@ enum ContentType: string
     case NEWS_ARTICLE = 'news-article';
     case CONTENT_MODEL = 'content-model';
 
-    public function getModelClass(): ?string
+    /**
+     * @return class-string<NewsTag|NewsCategory|NewsArticle|ContentModelItem>
+     */
+    public function getModelClass(): string
     {
         return match ($this) {
             self::NEWS_TAG => NewsTag::class,

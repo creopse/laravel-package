@@ -72,7 +72,7 @@ class NotificationController extends Controller
      */
     public function userMarkAll()
     {
-        Auth::user()->unreadNotifications()->markAsRead();
+        Auth::user()->unreadNotifications()->update(['read_at' => now()]);
 
         return $this->sendResponse(null, ResponseStatusCode::OK, 'All notifications marked as read');
     }
