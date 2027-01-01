@@ -12,10 +12,13 @@
 - **Redirects**, in Content management. An old address leads to the new one, with a permanent (301) or temporary (302) redirect. `/blog/*` stands for all the addresses under `/blog/`, and `/news/*` as a destination keeps what follows. A page that exists always comes first: a redirect never hides it.
 - **The missing pages**, on the same screen: the addresses that visitors ask for and that lead to nothing, how many times, and the page that led there. One click makes a redirect of it. What the robots try at random is left out, and an address that nobody has asked for in 90 days is forgotten. The parameters of the addresses are not kept.
 - **The title, the description and the sharing image of each page**, with the **Search engines** button of the page. The screen shows how the page looks in Google and on the social networks. What is left empty keeps its automatic value: the title of the menu and the name of the site, the description and the icon of the site. An article or a content item keeps its own title, and takes the description and the image of its page when it has none. These texts follow the history of the page.
+- **Where a file of the media library is used**: the pages, sections, articles, content items, menus, settings and others that show it, in its details, with a link to each one. The contents that you cannot read are only counted, and the data that the plugins keep in tables of their own are not searched.
 
 ### Fixed
 
 - **The admins are notified of the forms.** The listener that does it was registered nowhere, so nobody knew that a message had arrived. They get a notification in the panel, and an e-mail when they have turned it on in their preferences. Nothing to do in the files of the site.
+- **Replacing a file of the media library no longer breaks the contents that show it.** The new file had another address and the old one was deleted, so an image cropped in the library disappeared from the site. The contents, their drafts and their history now follow the new file, which stays in the folder of the old one.
+- **An image of the media library can be edited again.** The server refused to give the file to the editor, and the button did nothing.
 
 ## 0.6.3
 

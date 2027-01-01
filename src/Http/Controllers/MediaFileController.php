@@ -9,6 +9,7 @@ use Creopse\Creopse\Http\Resources\MediaFileResource;
 use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Rules\SafeUpload;
 use Creopse\Creopse\Services\ImageVariants;
+use Creopse\Creopse\Services\MediaUsages;
 use Creopse\Creopse\Traits\HandlesMediaProcessing;
 use Creopse\Creopse\Traits\ListsMonths;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MediaFileController extends Controller
 {
@@ -102,6 +104,27 @@ class MediaFileController extends Controller
     public function show(MediaFile $mediaFile)
     {
         return $this->sendResponse(new MediaFileResource($mediaFile));
+    }
+
+    /**
+     * The file itself, for the image editor of the panel: its public address
+     * can be on another domain, which a script cannot read.
+     */
+    public function download(MediaFile $mediaFile): JsonResponse|StreamedResponse
+    {
+        if (! $mediaFile->path || ! Storage::disk('public')->exists($mediaFile->path)) {
+            return $this->sendResponse(null, ResponseStatusCode::NOT_FOUND, 'File not found');
+        }
+
+        return Storage::disk('public')->download($mediaFile->path);
+    }
+
+    /**
+     * The contents that show this file.
+     */
+    public function usages(Request $request, MediaFile $mediaFile, MediaUsages $usages): JsonResponse
+    {
+        return $this->sendResponse($usages->for($request->user(), $mediaFile->path));
     }
 
     /**
@@ -243,41 +266,23 @@ class MediaFileController extends Controller
             );
         }
 
-        if (! Storage::disk('public')->exists($mediaFile->path) || Storage::disk('public')->delete($mediaFile->path)) {
-            app(ImageVariants::class)->delete($mediaFile->path);
+        /** @var UploadedFile $newFile */
+        $newFile = $request->file('file');
 
-            /** @var UploadedFile $newFile */
-            $newFile = $request->file('file');
+        $result = $this->replaceMediaFile($mediaFile, $newFile, $request->input('folder'), fn (array $result) => [
+            'name' => $request->input('filename') ?? $newFile->getClientOriginalName(),
+            'extension' => $newFile->getClientOriginalExtension(),
+            'additional_metadata' => $this->mergeMediaMetadata($request->input('additional_metadata'), $result['metadata']),
+        ]);
 
-            $result = $this->storeAndProcessMediaFile($newFile, $request->input('folder') ?? 'uploads');
-
-            foreach ($result['warnings'] as $warning) {
-                Log::info($warning);
-            }
-
-            $additionalMetadata = $this->mergeMediaMetadata($request->input('additional_metadata'), $result['metadata']);
-
-            $mediaFile->update([
-                'path' => $result['path'],
-                'name' => $request->input('filename') ?? $newFile->getClientOriginalName(),
-                'mime_type' => $result['mime_type'],
-                'size' => $result['size'],
-                'extension' => $newFile->getClientOriginalExtension(),
-                'type' => $result['type'],
-                'additional_metadata' => $additionalMetadata,
-            ]);
-
-            return $this->sendResponse(
-                new MediaFileResource($mediaFile),
-                ResponseStatusCode::OK,
-                'Media file replaced successfully',
-            );
+        foreach ($result['warnings'] as $warning) {
+            Log::info($warning);
         }
 
         return $this->sendResponse(
-            null,
-            ResponseStatusCode::NOT_FOUND,
-            'Media file not found',
+            new MediaFileResource($mediaFile),
+            ResponseStatusCode::OK,
+            'Media file replaced successfully',
         );
     }
 

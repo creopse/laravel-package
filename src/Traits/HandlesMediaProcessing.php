@@ -2,8 +2,12 @@
 
 namespace Creopse\Creopse\Traits;
 
+use Closure;
 use Creopse\Creopse\Enums\MediaFileType;
+use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Services\ImageVariants;
+use Creopse\Creopse\Services\MediaUsages;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
 use Symfony\Component\HttpFoundation\File\File as SymfonyFile;
@@ -101,6 +105,40 @@ trait HandlesMediaProcessing
             'metadata' => $metadata,
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * Put another file in place of the one of a record, in the contents that
+     * show it too. The old one goes last: a failure must not lose it.
+     *
+     * @param  Closure(array<string, mixed>): array<string, mixed>  $details  What else to save in the record
+     * @return array{path: string, mime_type: string, size: int, type: MediaFileType, metadata: array, warnings: array<int, string>}
+     */
+    protected function replaceMediaFile(MediaFile $mediaFile, SymfonyFile $file, ?string $folder, Closure $details): array
+    {
+        $oldPath = (string) $mediaFile->path;
+        $oldFolder = dirname($oldPath);
+
+        $result = $this->storeAndProcessMediaFile($file, $folder ?: ($oldFolder === '.' ? 'uploads' : $oldFolder));
+
+        DB::transaction(function () use ($mediaFile, $result, $details, $oldPath) {
+            $mediaFile->update([
+                'path' => $result['path'],
+                'mime_type' => $result['mime_type'],
+                'size' => $result['size'],
+                'type' => $result['type'],
+                ...$details($result),
+            ]);
+
+            app(MediaUsages::class)->move($oldPath, $result['path']);
+        });
+
+        if ($oldPath !== '' && $oldPath !== $result['path']) {
+            Storage::disk('public')->delete($oldPath);
+            app(ImageVariants::class)->delete($oldPath);
+        }
+
+        return $result;
     }
 
     /**
