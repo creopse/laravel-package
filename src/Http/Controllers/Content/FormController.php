@@ -83,6 +83,10 @@ class FormController extends Controller
             if (FormFields::lacksOptions($request->input('fields'))) {
                 $validator->errors()->add('fields', __('creopse::forms.no_options'));
             }
+
+            if (FormFields::allHidden($request->input('fields'))) {
+                $validator->errors()->add('fields', __('creopse::forms.all_hidden'));
+            }
         });
 
         if ($validator->fails()) {

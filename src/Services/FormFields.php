@@ -38,6 +38,8 @@ class FormFields
             'fields.*.placeholder' => ['nullable', 'string', 'max:1000'],
             'fields.*.help' => ['nullable', 'string', 'max:2000'],
             'fields.*.required' => ['nullable', 'boolean'],
+            // Kept in the form, but no longer asked
+            'fields.*.hidden' => ['nullable', 'boolean'],
             'fields.*.width' => ['nullable', Rule::in(['full', 'half'])],
             'fields.*.options' => ['nullable', 'array', 'max:200'],
             'fields.*.options.*' => ['required', 'string', 'max:1000', self::written()],
@@ -57,6 +59,7 @@ class FormFields
             'placeholder' => $field['placeholder'] ?? '',
             'help' => $field['help'] ?? '',
             'required' => (bool) ($field['required'] ?? false),
+            'hidden' => (bool) ($field['hidden'] ?? false),
             'width' => $field['width'] ?? 'full',
             'options' => in_array($field['type'], self::WITH_OPTIONS, true) ? array_values($field['options'] ?? []) : [],
         ], array_values($fields));
@@ -73,6 +76,16 @@ class FormFields
     }
 
     /**
+     * Whether visitors would be asked nothing.
+     *
+     * @param  array<int, mixed>  $fields
+     */
+    public static function allHidden(array $fields): bool
+    {
+        return collect($fields)->every(fn ($field) => (bool) ($field['hidden'] ?? false));
+    }
+
+    /**
      * Checks what a visitor sent. The choices are sent by their place in the
      * list: the texts change with the language.
      *
@@ -84,7 +97,7 @@ class FormFields
         $labels = [];
         $texts = [];
 
-        foreach ($form->fields as $field) {
+        foreach ($form->shownFields() as $field) {
             $rules[$field['key']] = self::rulesOf($field);
             $labels[$field['key']] = Str::limit(strip_tags(Form::textOf($field['label'])), 80);
             $last = count($field['options'] ?? []) - 1;
@@ -116,7 +129,7 @@ class FormFields
             'label' => $field['label'],
             'type' => $field['type'],
             'value' => self::valueOf($form, $field, $values[$field['key']] ?? null),
-        ], array_values($form->fields));
+        ], $form->shownFields());
     }
 
     /**

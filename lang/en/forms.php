@@ -4,6 +4,7 @@ return [
     'empty' => 'This form is empty.',
     'too_large' => 'This form holds too much data.',
     'consent_needed' => 'Tick this box to send the form.',
+    'all_hidden' => 'The form must keep at least one field that is shown.',
     'no_options' => 'A choice needs at least one possible answer.',
     'yes' => 'Yes',
     'no' => 'No',

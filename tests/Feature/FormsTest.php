@@ -302,6 +302,27 @@ it('keeps the messages for those who have the permission', function () {
     expect(FormMessage::count())->toBe(0);
 });
 
+it('no longer asks a hidden field, and keeps what was sent with it', function () {
+    $form = savedForm();
+    sendContact($this, ['message' => 'Before'])->assertCreated();
+    formEditor(PermissionList::MANAGE_CONTENT, PermissionList::MANAGE_FORM_MESSAGES);
+
+    $fields = array_map(fn ($field) => [...$field, 'hidden' => in_array($field['key'], ['message', 'consent'], true)], contactForm()['fields']);
+    $saved = $this->putJson("/api/forms/{$form->id}", contactForm(['fields' => $fields]))->assertOk()->json('data.fields');
+    expect(collect($saved)->where('hidden', true)->pluck('key')->all())->toBe(['message', 'consent']);
+
+    $shown = $this->getJson('/api/site-forms/contact')->json('data.fields');
+    expect(array_column($shown, 'key'))->toBe(['name', 'email', 'topic', 'days', 'cv'])
+        ->and($shown[0])->not->toHaveKey('hidden');
+
+    // Required or not, it is neither asked nor kept
+    sendContact($this, ['message' => 'Sent anyway', 'consent' => null])->assertCreated();
+    expect(array_column(FormMessage::latest('id')->first()->data, 'key'))->not->toContain('message', 'consent');
+    expect($this->get("/api/forms/{$form->id}/export?language=fr")->streamedContent())->toContain('Before')->not->toContain('Sent anyway');
+
+    $this->putJson("/api/forms/{$form->id}", contactForm(['fields' => array_map(fn ($field) => [...$field, 'hidden' => true], $fields)]))->assertStatus(422);
+});
+
 it('brings a section to show a form in a page', function () {
     expect(Section::where('name', 'SiteForm')->sole()->data_structure['index'][0]['type'])->toBe('form');
 });

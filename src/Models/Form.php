@@ -6,6 +6,7 @@ use Creopse\Creopse\Casts\Json;
 use Creopse\Creopse\Helpers\Functions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 
 /**
  * A form of the site, made in the panel.
@@ -44,6 +45,16 @@ class Form extends Model
         return $this->hasMany(FormMessage::class);
     }
 
+    /**
+     * The fields that visitors fill in, without the hidden ones.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function shownFields(): array
+    {
+        return array_values(array_filter($this->fields, fn (array $field) => ! ($field['hidden'] ?? false)));
+    }
+
     public function setting(string $key): mixed
     {
         return $this->settings[$key] ?? null;
@@ -69,7 +80,7 @@ class Form extends Model
         return [
             'name' => $this->name,
             'title' => $this->title,
-            'fields' => $this->fields,
+            'fields' => array_map(fn (array $field) => Arr::except($field, 'hidden'), $this->shownFields()),
             'settings' => array_intersect_key($this->settings, array_flip(self::PUBLIC_SETTINGS)),
         ];
     }

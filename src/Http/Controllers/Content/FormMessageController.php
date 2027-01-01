@@ -118,8 +118,8 @@ class FormMessageController extends Controller
         $language = in_array($language, ['fr', 'en'], true) ? $language : app()->getLocale();
         app()->setLocale($language);
 
-        // The fields of today, then those of older messages
-        $columns = collect($form->fields)->mapWithKeys(fn (array $field) => [$field['key'] => Form::textOf($field['label'])]);
+        // The fields asked today, then those of older messages
+        $columns = collect($form->shownFields())->mapWithKeys(fn (array $field) => [$field['key'] => Form::textOf($field['label'])]);
 
         foreach ($this->search($request, $form)->lazyById(200, 'id') as $message) {
             foreach ($message->data as $entry) {

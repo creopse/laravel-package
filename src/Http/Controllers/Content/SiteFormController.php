@@ -91,7 +91,7 @@ class SiteFormController extends Controller
      */
     private function isBlank(Form $form, array $values): bool
     {
-        return collect($form->fields)->every(
+        return collect($form->shownFields())->every(
             fn (array $field) => $field['type'] === 'consent' || blank($values[$field['key']] ?? null)
         );
     }
