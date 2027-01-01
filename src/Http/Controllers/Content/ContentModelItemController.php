@@ -201,7 +201,9 @@ class ContentModelItemController extends Controller
 
             $this->history()->start(ContentHistory::ITEM, $contentModelItem);
 
-            event(new UserEntryEvent($contentModel->id));
+            // The form is saved: a mail server that does not answer is no reason to
+            // tell the visitor that it failed
+            rescue(fn () => event(new UserEntryEvent($contentModel->id)));
 
             return $this->sendResponse(
                 new ContentModelItemResource($contentModelItem),

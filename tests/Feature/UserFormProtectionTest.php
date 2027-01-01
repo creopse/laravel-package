@@ -1,11 +1,15 @@
 <?php
 
+use Creopse\Creopse\CreopseServiceProvider;
 use Creopse\Creopse\Enums\ContentModel\AccessScope;
 use Creopse\Creopse\Enums\ContentModel\ItemCreatorType;
+use Creopse\Creopse\Enums\ProfileType;
 use Creopse\Creopse\Events\Content\UserEntryEvent;
+use Creopse\Creopse\Listeners\ContentSubscriber;
 use Creopse\Creopse\Models\ContentModel;
 use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 
@@ -19,7 +23,6 @@ const FORM_FIELDS = [
 ];
 
 beforeEach(function () {
-    Event::fake([UserEntryEvent::class]);
     $this->form = ContentModel::create([
         'name' => 'contact',
         'title' => 'Contact',
@@ -38,7 +41,45 @@ function sendForm(array $fields = [], array $request = [])
     ]);
 }
 
+it('notifies the admins once, even when the site also registers the listener', function (bool $registered) {
+    if ($registered) {
+        Event::forget(UserEntryEvent::class);
+        Event::subscribe(ContentSubscriber::class);
+        (new ReflectionMethod(CreopseServiceProvider::class, 'notifyOfForms'))->invoke(new CreopseServiceProvider(app()));
+    }
+
+    $admin = User::factory()->create();
+    $admin->forceFill(['profile_type' => ProfileType::ADMIN->value])->save();
+    User::factory()->create();
+
+    sendForm()->assertCreated();
+
+    expect(DB::table('notifications')->pluck('notifiable_id')->all())->toEqual([$admin->id]);
+})->with([false, true]);
+
+it('keeps the form when the notification fails', function () {
+    Event::listen(UserEntryEvent::class, fn () => throw new RuntimeException('No mail server'));
+
+    sendForm()->assertCreated();
+    expect(ContentModelItem::count())->toBe(1);
+});
+
+it('tells the errors in the language of the visitor', function () {
+    $message = fn () => sendForm(['name' => ''])->json('data.name.0');
+
+    expect($message())->toContain('Full name');
+
+    $this->withHeaders(['Accept-Language' => 'fr-FR,fr;q=0.9,en;q=0.8']);
+    expect($message())->toContain('Nom complet')
+        ->and(app()->getLocale())->toBe('en');
+
+    Sanctum::actingAs(User::factory()->create(['preferences' => ['locale' => 'en']]), ['*']);
+    expect($message())->toContain('Full name');
+});
+
 it('accepts what the forms of the sites send', function (array $fields) {
+    Event::fake([UserEntryEvent::class]);
+
     sendForm($fields)->assertCreated();
 
     expect(ContentModelItem::count())->toBe(1);
@@ -52,6 +93,8 @@ it('accepts what the forms of the sites send', function (array $fields) {
 ]);
 
 it('refuses a wrong field and names it', function (array $fields, string $key) {
+    Event::fake([UserEntryEvent::class]);
+
     $response = sendForm($fields)->assertUnprocessable()->assertJsonPath('errorCode', 'form/invalid_data');
 
     expect(array_keys($response->json('data')))->toBe([$key])
@@ -94,6 +137,8 @@ it('refuses an empty form, a huge one and a malformed one', function () {
 });
 
 it('ignores a robot without telling it', function () {
+    Event::fake([UserEntryEvent::class]);
+
     sendForm(request: ['trap' => 'https://spam.example'])->assertCreated();
 
     expect(ContentModelItem::count())->toBe(0);

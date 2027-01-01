@@ -6,9 +6,13 @@
 
 ### Added
 
-- **The server checks the forms of the site.** What a visitor sends to a user-editable content model has to follow its data structure: the required fields, the numbers, and the addresses of the `email` fields. An empty form, or one over 256 KB, is refused. The answer is a `422` with the errors of each field. The fields that the model does not declare are still accepted.
+- **The server checks the forms of the site.** What a visitor sends to a user-editable content model has to follow its data structure: the required fields, the numbers, and the addresses of the `email` fields. An empty form, or one over 256 KB, is refused. The answer is a `422` with the errors of each field, in the language of the browser. The fields that the model does not declare are still accepted.
 - **A visitor can send 10 forms per minute and 60 per hour**, comments of the news included. Behind a proxy such as Cloudflare, declare it as trusted in Laravel: without that, all the visitors share the same limit. `CREOPSE_FORMS_PER_MINUTE` and `CREOPSE_FORMS_PER_HOUR` change these limits.
 - **The forms can hold a trap for robots**, the `SpamTrap` component of `@creopse/vue` and `@creopse/react`. A form sent with this hidden field filled is not saved, and nobody is notified.
+
+### Fixed
+
+- **The admins are notified of the forms.** The listener that does it was registered nowhere, so nobody knew that a message had arrived. They get a notification in the panel, and an e-mail when they have turned it on in their preferences. Nothing to do in the files of the site.
 
 ## 0.6.3
 
