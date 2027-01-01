@@ -115,7 +115,8 @@ Route::apiResource('content-models', ContentModelController::class)->only(['inde
 
 Route::apiResource('content-model/items', ContentModelItemController::class)->only(['index', 'show'])->parameters(['items' => 'contentModelItem'])->names('content-model.items');
 
-Route::post('content-model/user-items', [ContentModelItemController::class, 'storeUserItem']);
+Route::post('content-model/user-items', [ContentModelItemController::class, 'storeUserItem'])
+    ->middleware('throttle:creopse-forms');
 
 Route::put('content-model/user-items/{contentModelItem}', [ContentModelItemController::class, 'updateUserItem']);
 

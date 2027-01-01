@@ -3,7 +3,6 @@
 namespace Creopse\Creopse\Traits;
 
 use Creopse\Creopse\Models\AppInformation;
-use Illuminate\Http\Request;
 
 /**
  * The pages that the links of the newsletter open, outside of the design of
@@ -11,13 +10,7 @@ use Illuminate\Http\Request;
  */
 trait ShowsNewsletterPage
 {
-    /**
-     * That of the browser, when Creopse has it.
-     */
-    private function visitorLocale(Request $request): string
-    {
-        return $request->getPreferredLanguage([config('app.locale'), 'fr', 'en']) ?? config('app.locale');
-    }
+    use FindsVisitorLocale;
 
     private function siteName(): string
     {

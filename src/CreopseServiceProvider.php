@@ -77,6 +77,7 @@ use Creopse\Creopse\Console\Commands\SendNewsletter;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
 use Creopse\Creopse\Console\Commands\Update;
 use Creopse\Creopse\Database\Seeders\DatabaseSeeder;
+use Creopse\Creopse\Events\Content\UserEntryEvent;
 use Creopse\Creopse\Helpers\AdminUrl;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Middleware\CaptureSessionMetadata;
@@ -86,6 +87,7 @@ use Creopse\Creopse\Http\Middleware\EnsureAccountIsActive;
 use Creopse\Creopse\Http\Middleware\EnsureEmailIsVerified;
 use Creopse\Creopse\Http\Middleware\EnsureInstallationInProgress;
 use Creopse\Creopse\Http\Middleware\LogSessionHistory;
+use Creopse\Creopse\Listeners\ContentSubscriber;
 use Creopse\Creopse\Models\LoginCode;
 use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\Menu;
@@ -112,6 +114,7 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Router;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -207,11 +210,30 @@ class CreopseServiceProvider extends ServiceProvider
         };
     }
 
+    /**
+     * The sites keep their own EventServiceProvider, made without this listener.
+     * One that has added it since must not notify twice.
+     */
+    private function notifyOfForms(): void
+    {
+        $listeners = Event::getRawListeners()[UserEntryEvent::class] ?? [];
+
+        foreach ($listeners as $listener) {
+            if (is_array($listener) && ($listener[0] instanceof ContentSubscriber || $listener[0] === ContentSubscriber::class)) {
+                return;
+            }
+        }
+
+        Event::subscribe(ContentSubscriber::class);
+    }
+
     public function boot(Router $router)
     {
         $this->applyPackageConfig();
         $this->sendLinksToTheirScreen();
         $this->app->make(ContentObserver::class)->watch();
+
+        $this->app->booted(fn () => $this->notifyOfForms());
 
         // Hook into the application's scheduler
         $this->app->booted(function () {
@@ -318,6 +340,18 @@ class CreopseServiceProvider extends ServiceProvider
                 : $request->ip();
 
             return Limit::perMinute($limit)->by($by);
+        });
+
+        // What the visitors send with the forms of the site. 0 removes a limit.
+        RateLimiter::for('creopse-forms', function (Request $request) {
+            $by = $request->user('sanctum')?->getAuthIdentifier() ?? $request->ip();
+            $perMinute = (int) config('creopse.forms.per_minute', 10);
+            $perHour = (int) config('creopse.forms.per_hour', 60);
+
+            return array_values(array_filter([
+                $perMinute > 0 ? Limit::perMinute($perMinute)->by("minute:{$by}") : null,
+                $perHour > 0 ? Limit::perHour($perHour)->by("hour:{$by}") : null,
+            ]));
         });
 
         // Load api routes
