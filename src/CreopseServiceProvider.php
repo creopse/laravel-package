@@ -86,11 +86,13 @@ use Creopse\Creopse\Http\Middleware\ConvertRequestToSnakeCase;
 use Creopse\Creopse\Http\Middleware\EnsureAccountIsActive;
 use Creopse\Creopse\Http\Middleware\EnsureEmailIsVerified;
 use Creopse\Creopse\Http\Middleware\EnsureInstallationInProgress;
+use Creopse\Creopse\Http\Middleware\HandleMissingPages;
 use Creopse\Creopse\Http\Middleware\LogSessionHistory;
 use Creopse\Creopse\Listeners\ContentSubscriber;
 use Creopse\Creopse\Models\LoginCode;
 use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\Menu;
+use Creopse\Creopse\Models\MissingPage;
 use Creopse\Creopse\Models\NewsletterEmail;
 use Creopse\Creopse\Models\TrustedDevice;
 use Creopse\Creopse\Models\User;
@@ -104,6 +106,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Config\Repository;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Exceptions\Handler;
@@ -234,6 +237,7 @@ class CreopseServiceProvider extends ServiceProvider
         $this->app->make(ContentObserver::class)->watch();
 
         $this->app->booted(fn () => $this->notifyOfForms());
+        $this->app->make(HttpKernel::class)->pushMiddleware(HandleMissingPages::class);
 
         // Hook into the application's scheduler
         $this->app->booted(function () {
@@ -251,9 +255,10 @@ class CreopseServiceProvider extends ServiceProvider
             // Delete password reset tokens that have expired every 15 minutes
             $schedule->command('auth:clear-resets')->everyFifteenMinutes();
 
-            // Expired codes and devices, what is older than a year in the log, and
-            // the newsletter addresses that nobody confirmed
-            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class, NewsletterEmail::class]])->daily();
+            // Expired codes and devices, what is older than a year in the log, the
+            // newsletter addresses that nobody confirmed, and the missing pages that
+            // nobody asks for any more
+            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class, NewsletterEmail::class, MissingPage::class]])->daily();
 
             // The articles published for later, whose time came
             $schedule->call(fn (ContentObserver $observer) => $observer->tellScheduled())
