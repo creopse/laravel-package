@@ -11,6 +11,8 @@ use Creopse\Creopse\Notifications\FormMessageReceived;
 use Creopse\Creopse\Notifications\FormReply;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\Channels\MailChannel;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -109,13 +111,13 @@ it('gives the visitors what they need, not the recipients', function () {
 it('keeps a message as it was sent', function () {
     savedForm();
 
-    sendContact($this, ['topic' => 0, 'days' => [0, 2], 'message' => " Bonjour\n"], ['page' => '/contact?email=a'])->assertCreated();
+    sendContact($this, ['topic' => 0, 'days' => [0, 2], 'message' => " Bonjour,\r\nAda\n"], ['page' => '/contact?email=a'])->assertCreated();
 
     $message = FormMessage::sole();
     expect($message->status->value)->toBe('new')->and($message->page)->toBe('/contact')->and($message->locale)->toBe('fr')
         ->and(collect($message->data)->pluck('value', 'key')->all())->toBe([
             'name' => 'Ada', 'email' => 'ada@example.com', 'topic' => '{"fr":"Devis","en":"Quote"}',
-            'days' => ['Lundi', 'Jeudi'], 'message' => 'Bonjour', 'cv' => null, 'consent' => true,
+            'days' => ['Lundi', 'Jeudi'], 'message' => "Bonjour,\nAda", 'cv' => null, 'consent' => true,
         ]);
 });
 
@@ -123,6 +125,7 @@ it('says what is wrong in the language of the visitor', function (array $values,
     savedForm();
 
     $errors = sendContact($this, $values)->assertStatus(422)->json('data');
+    expect($errors[$field][0])->not->toContain('accepte');
     expect(array_keys($errors))->toBe([$field])->and(FormMessage::count())->toBe(0);
 })->with([
     'missing' => [['name' => ''], 'name'],
@@ -194,10 +197,21 @@ it('tells the accounts that read the messages, and the addresses of the form', f
         $html = (string) $mail->render();
 
         return $notifiable->routes['mail'] === 'sales@example.com'
-            && $mail->replyTo[0][0] === 'ada@example.com'
             && ! str_contains($html, 'href="https://evil.test"') && ! str_contains($html, '<b>x</b>')
             && str_contains(html_entity_decode($html), '[click](https://evil.test)');
     });
+});
+
+it('leads an answer to the visitor only, and not to the address of the site', function () {
+    config(['mail.default' => 'array', 'mail.reply_to' => ['address' => 'noreply@example.com', 'name' => 'Site']]);
+    Mail::purge();
+    savedForm();
+    sendContact($this)->assertCreated();
+
+    app(MailChannel::class)->send((new AnonymousNotifiable)->route('mail', 'sales@example.com'), new FormMessageReceived(FormMessage::sole()));
+
+    $sent = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+    expect(array_map(fn ($address) => $address->getAddress(), $sent->getReplyTo()))->toBe(['ada@example.com']);
 });
 
 it('answers the visitor once an hour, in their language', function () {

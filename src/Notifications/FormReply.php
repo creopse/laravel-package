@@ -7,6 +7,7 @@ use Creopse\Creopse\Models\Form;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\HtmlString;
+use Symfony\Component\Mime\Email;
 
 /**
  * The answer that a form sends by itself to the visitor.
@@ -32,6 +33,6 @@ class FormReply extends Notification
             ->subject($subject)
             ->greeting($subject)
             ->line(new HtmlString(PlainText::toMail(Form::textOf($this->form->setting('reply_message')))))
-            ->when($recipient, fn (MailMessage $mail) => $mail->replyTo($recipient));
+            ->when($recipient, fn (MailMessage $mail) => $mail->withSymfonyMessage(fn (Email $sent) => $sent->replyTo($recipient)));
     }
 }

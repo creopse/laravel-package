@@ -3,6 +3,7 @@
 return [
     'empty' => 'Ce formulaire est vide.',
     'too_large' => 'Ce formulaire contient trop de données.',
+    'consent_needed' => 'Cochez cette case pour envoyer le formulaire.',
     'no_options' => 'Un choix doit avoir au moins une réponse possible.',
     'yes' => 'Oui',
     'no' => 'Non',

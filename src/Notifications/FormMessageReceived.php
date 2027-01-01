@@ -11,6 +11,7 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\HtmlString;
+use Symfony\Component\Mime\Email;
 
 class FormMessageReceived extends Notification
 {
@@ -44,7 +45,8 @@ class FormMessageReceived extends Notification
 
         // Answering the mail answers the visitor
         if ($email = $this->message->email()) {
-            $mail->replyTo($email);
+            // In place of the address of the site, set for all the mails
+            $mail->withSymfonyMessage(fn (Email $sent) => $sent->replyTo($email));
         }
 
         return $mail->action(__('creopse::forms.see_message'), AdminUrl::to($this->target()));

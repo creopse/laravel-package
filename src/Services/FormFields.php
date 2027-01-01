@@ -82,11 +82,17 @@ class FormFields
     {
         $rules = [];
         $labels = [];
+        $texts = [];
 
         foreach ($form->fields as $field) {
             $rules[$field['key']] = self::rulesOf($field);
             $labels[$field['key']] = Str::limit(strip_tags(Form::textOf($field['label'])), 80);
             $last = count($field['options'] ?? []) - 1;
+
+            if ($field['type'] === 'consent') {
+                // Its label is a whole sentence
+                $texts[$field['key'].'.required'] = $texts[$field['key'].'.accepted'] = __('creopse::forms.consent_needed');
+            }
 
             if ($field['type'] === 'checkboxes') {
                 $rules[$field['key'].'.*'] = ['integer', "between:0,{$last}", 'distinct'];
@@ -94,7 +100,7 @@ class FormFields
             }
         }
 
-        return Validator::make($values, $rules, [], $labels);
+        return Validator::make($values, $rules, $texts, $labels);
     }
 
     /**
@@ -132,7 +138,8 @@ class FormFields
             'select', 'radio' => $options[(int) $value] ?? null,
             'checkboxes' => array_values(array_map(fn ($place) => $options[(int) $place], (array) $value)),
             'file' => self::store($form, $value),
-            default => trim((string) $value),
+            // A form with a file sends its line breaks in another way
+            default => str_replace(["\r\n", "\r"], "\n", trim((string) $value)),
         };
     }
 
