@@ -3,6 +3,7 @@
 namespace Creopse\Creopse\Models;
 
 use Creopse\Creopse\Enums\PermalinkContentType;
+use Creopse\Creopse\Services\SiteLanguages;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,7 +55,7 @@ class Permalink extends Model
             : $content->getAttribute($param);
 
         return is_scalar($value) && (string) $value !== ''
-            ? url(rtrim((string) $this->path_prefix, '/').'/'.rawurlencode((string) $value))
+            ? app(SiteLanguages::class)->localize(url(rtrim((string) $this->path_prefix, '/').'/'.rawurlencode((string) $value)))
             : null;
     }
 

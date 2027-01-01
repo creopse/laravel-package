@@ -27,6 +27,7 @@ use Creopse\Creopse\Models\Permalink;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\VideoSetting;
 use Creopse\Creopse\Services\ImageAlts;
+use Creopse\Creopse\Services\SiteLanguages;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -67,6 +68,21 @@ class HandleInertiaRequests extends Middleware
 
         if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
             $response->setContent(app(ImageAlts::class)->addToJson((string) $response->getContent(), $request));
+        }
+
+        return $response;
+    }
+
+    /**
+     * The page is loaded again at the address the visitor sees.
+     */
+    public function onVersionChange(Request $request, Response $response): Response
+    {
+        $response = parent::onVersionChange($request, $response);
+        $address = $response->headers->get(Header::LOCATION);
+
+        if ($address !== null && app(SiteLanguages::class)->isInAddress()) {
+            $response->headers->set(Header::LOCATION, app(SiteLanguages::class)->localize($address));
         }
 
         return $response;
@@ -145,7 +161,7 @@ class HandleInertiaRequests extends Middleware
             'defaultMeta' => [
                 'title' => $seoTitle ?: $title,
                 'description' => $page?->seoText('description') ?: $description,
-                'url' => $request->url(),
+                'url' => app(SiteLanguages::class)->url($request),
                 'image' => $page?->seoImageUrl() ?: $icon,
                 'favicon' => $icon,
             ],
@@ -178,6 +194,7 @@ class HandleInertiaRequests extends Middleware
                     'progressColor' => config('frontend.progress_color'),
                 ],
             ],
+            'siteLanguages' => app(SiteLanguages::class)->toProps(),
             'appLocale' => app()->getLocale(),
             'appFallbackLocale' => app()->getFallbackLocale(),
             'userData' => $request->user() instanceof User ? new UserResource($request->user()->load(['profile', 'roles', 'permissions'])) : null,

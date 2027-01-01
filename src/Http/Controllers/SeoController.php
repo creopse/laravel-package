@@ -11,6 +11,7 @@ use Creopse\Creopse\Models\NewsCategory;
 use Creopse\Creopse\Models\NewsTag;
 use Creopse\Creopse\Models\PageSection;
 use Creopse\Creopse\Models\Permalink;
+use Creopse\Creopse\Services\SiteLanguages;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -35,23 +36,33 @@ class SeoController extends Controller
 
     public function sitemap(): Response
     {
+        $languages = app(SiteLanguages::class);
+        $perPage = $languages->enabled() ? count(SiteLanguages::AVAILABLE) : 1;
         $urls = [];
 
         foreach ($this->urls() as $url => $updatedAt) {
             // The first address wins: the pages of the menus come first
             $urls[$url] ??= $updatedAt;
 
-            if (count($urls) === self::MAX_URLS) {
+            if (count($urls) * $perPage >= self::MAX_URLS) {
                 break;
             }
         }
 
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n"
-            .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+            .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'.($perPage > 1 ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : '').">\n";
 
         foreach ($urls as $url => $updatedAt) {
-            $xml .= '<url><loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES).'</loc>'
-                .($updatedAt ? '<lastmod>'.$updatedAt.'</lastmod>' : '')."</url>\n";
+            $escape = fn (string $address) => htmlspecialchars($address, ENT_XML1 | ENT_QUOTES);
+            $addresses = $perPage > 1 ? array_map($escape, $languages->alternates($url)) : [$escape($url)];
+            // Each address names them all, itself included
+            $links = $perPage > 1
+                ? implode('', array_map(fn ($address, $language) => "<xhtml:link rel=\"alternate\" hreflang=\"{$language}\" href=\"{$address}\"/>", $addresses, array_keys($addresses)))
+                : '';
+
+            foreach ($addresses as $address) {
+                $xml .= "<url><loc>{$address}</loc>".($updatedAt ? "<lastmod>{$updatedAt}</lastmod>" : '')."{$links}</url>\n";
+            }
         }
 
         return response($xml.'</urlset>')->header('Content-Type', 'application/xml; charset=UTF-8');

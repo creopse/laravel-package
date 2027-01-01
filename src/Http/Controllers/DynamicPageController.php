@@ -18,6 +18,7 @@ use Creopse\Creopse\Models\NewsArticle;
 use Creopse\Creopse\Models\NewsCategory;
 use Creopse\Creopse\Models\NewsTag;
 use Creopse\Creopse\Models\Permalink;
+use Creopse\Creopse\Services\SiteLanguages;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
@@ -80,7 +81,7 @@ class DynamicPageController extends Controller
                             'meta' => [
                                 'title' => Functions::trans($newsArticle->title).' - '.$appName,
                                 'description' => $this->getDescription($newsArticle->summary, $newsArticle->content),
-                                'url' => $request->url(),
+                                'url' => app(SiteLanguages::class)->url($request),
                                 'type' => 'article',
                                 'headline' => Functions::trans($newsArticle->title),
                                 'author' => trim((string) $newsArticle->author?->fullname) ?: null,
@@ -174,7 +175,7 @@ class DynamicPageController extends Controller
                             ),
                             'meta' => [
                                 'title' => implode(' - ', array_filter([$this->getContentItemTitle($contentModelItem), $appName])),
-                                'url' => $request->url(),
+                                'url' => app(SiteLanguages::class)->url($request),
                             ],
                         ]);
                     } else {
@@ -215,7 +216,7 @@ class DynamicPageController extends Controller
     {
         $page = Paginator::resolveCurrentPage();
 
-        return $request->url().($page > 1 ? "?page={$page}" : '');
+        return app(SiteLanguages::class)->url($request).($page > 1 ? "?page={$page}" : '');
     }
 
     /**
@@ -260,7 +261,7 @@ class DynamicPageController extends Controller
             'meta' => [
                 'title' => Lang::get('Error 404 - Page not found').' - '.$name,
                 'description' => Lang::get('Oops! The page you are looking for does not exist. It might have been moved or deleted.'),
-                'url' => $request->url(),
+                'url' => app(SiteLanguages::class)->url($request),
                 'image' => $icon,
                 'favicon' => $icon,
             ],

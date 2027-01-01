@@ -88,6 +88,7 @@ use Creopse\Creopse\Http\Middleware\EnsureEmailIsVerified;
 use Creopse\Creopse\Http\Middleware\EnsureInstallationInProgress;
 use Creopse\Creopse\Http\Middleware\HandleMissingPages;
 use Creopse\Creopse\Http\Middleware\LogSessionHistory;
+use Creopse\Creopse\Http\Middleware\ReadLanguageOfAddress;
 use Creopse\Creopse\Listeners\ContentSubscriber;
 use Creopse\Creopse\Models\LoginCode;
 use Creopse\Creopse\Models\LoginLog;
@@ -99,6 +100,7 @@ use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Observers\ContentObserver;
 use Creopse\Creopse\Services\ImageAlts;
 use Creopse\Creopse\Services\PluginSettings;
+use Creopse\Creopse\Services\SiteLanguages;
 use Creopse\Creopse\Traits\DetectsLaravelVersion;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -241,7 +243,7 @@ class CreopseServiceProvider extends ServiceProvider
         $this->app->make(ContentObserver::class)->watch();
 
         $this->app->booted(fn () => $this->notifyOfForms());
-        $this->app->make(HttpKernel::class)->pushMiddleware(HandleMissingPages::class);
+        $this->app->make(HttpKernel::class)->pushMiddleware(ReadLanguageOfAddress::class)->pushMiddleware(HandleMissingPages::class);
 
         // Hook into the application's scheduler
         $this->app->booted(function () {
@@ -290,11 +292,11 @@ class CreopseServiceProvider extends ServiceProvider
 
                     return Inertia::render('NotFound', [
                         ...$siteProps,
-                        'url' => $request->url(),
+                        'url' => app(SiteLanguages::class)->url($request),
                         'defaultMeta' => [
                             'title' => Lang::get('Error 404 - Page not found').' - '.$name,
                             'description' => Lang::get('Oops! The page you are looking for does not exist. It might have been moved or deleted.'),
-                            'url' => $request->url(),
+                            'url' => app(SiteLanguages::class)->url($request),
                             'image' => $icon,
                             'favicon' => $icon,
                         ],
@@ -836,6 +838,7 @@ class CreopseServiceProvider extends ServiceProvider
         // Discover all plugins
         // Read again by each job of a worker
         $this->app->scoped(PluginSettings::class);
+        $this->app->scoped(SiteLanguages::class);
         $this->app->singleton(PluginManager::class, fn ($app) => new PluginManager($app));
 
         $manager = $this->app->make(PluginManager::class);

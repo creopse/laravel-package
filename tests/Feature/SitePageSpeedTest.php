@@ -105,6 +105,8 @@ it('locates the visitors of the real routes too', function () {
 
 it('loads a long page with as many queries as a short one', function () {
     $queries = function () {
+        // Each visit reads the settings again
+        app()->forgetScopedInstances();
         DB::flushQueryLog();
         DB::enableQueryLog();
         $this->get('/speed', ['X-Inertia' => 'true'])->assertOk();

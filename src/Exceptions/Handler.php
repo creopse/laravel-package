@@ -4,6 +4,7 @@ namespace Creopse\Creopse\Exceptions;
 
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Middleware\HandleInertiaRequests;
+use Creopse\Creopse\Services\SiteLanguages;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Lang;
@@ -48,11 +49,11 @@ class Handler extends ExceptionHandler
 
                 return Inertia::render('NotFound', [
                     ...$siteProps,
-                    'url' => $request->url(),
+                    'url' => app(SiteLanguages::class)->url($request),
                     'defaultMeta' => [
                         'title' => Lang::get('Error 404 - Page not found').' - '.$name,
                         'description' => Lang::get('Oops! The page you are looking for does not exist. It might have been moved or deleted.'),
-                        'url' => $request->url(),
+                        'url' => app(SiteLanguages::class)->url($request),
                         'image' => $icon,
                         'favicon' => $icon,
                     ],

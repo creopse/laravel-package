@@ -44,11 +44,23 @@
         default => null,
     };
 @endphp
+@if($languages = data_get($props, 'siteLanguages'))
+{{-- Before the scripts of the site, which read it: the address says the language --}}
+<script>try { localStorage.setItem({!! json_encode(data_get($props, 'config.frontend.langKey'), JSON_HEX_TAG) !!}, {!! json_encode(data_get($languages, 'current'), JSON_HEX_TAG) !!}) } catch (e) {}</script>
+@endif
 @if($title)
 <link rel="icon" type="image/png" href="{{ $meta('favicon') }}" />
 
 <meta name="description" content="{{ $description }}" />
 <link rel="canonical" href="{{ $url }}" />
+@if($languages && ($page['component'] ?? null) !== 'NotFound')
+@foreach(app(\Creopse\Creopse\Services\SiteLanguages::class)->alternates($url) as $language => $address)
+<link rel="alternate" hreflang="{{ $language }}" href="{{ $address }}" />
+@if($language === data_get($languages, 'default'))
+<link rel="alternate" hreflang="x-default" href="{{ $address }}" />
+@endif
+@endforeach
+@endif
 @if(data_get($props, 'editor'))
 <meta name="robots" content="noindex" />
 @endif
