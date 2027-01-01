@@ -11,6 +11,7 @@ use Creopse\Creopse\Services\AppSettingRules;
 use Creopse\Creopse\Services\Backups\Backups;
 use Creopse\Creopse\Services\LoginCodes;
 use Creopse\Creopse\Services\PluginSettings;
+use Creopse\Creopse\Services\SiteLanguages;
 use Creopse\Creopse\Services\Translator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -50,6 +51,12 @@ class AppSettingController extends Controller
 
         // A plugin has its own screen, and may ask for another permission
         $settings = $settings->where('key', 'not like', PluginSettings::PREFIX.'%')->get();
+
+        // Until it is chosen, the one of the configuration
+        if ($settings->where('key', AppSetting::DEFAULT_LANGUAGE)->whereNotNull('value')->isEmpty()) {
+            $settings = $settings->where('key', '!=', AppSetting::DEFAULT_LANGUAGE)->values()
+                ->push(new AppSetting(['key' => AppSetting::DEFAULT_LANGUAGE, 'value' => app(SiteLanguages::class)->default()]));
+        }
 
         if ($user->canAny(self::TRANSLATION_PERMISSIONS)) {
             $settings->push(new AppSetting([

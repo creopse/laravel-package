@@ -73,6 +73,12 @@ class AppSettingSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+            [
+                'key' => 'languageAddresses',
+                'value' => '0',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
         ]);
     }
 }

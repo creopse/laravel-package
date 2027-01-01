@@ -55,10 +55,11 @@ class AppSettingRules
             $key === 'basePath' => ['nullable', 'string', 'max:50', 'regex:/^[a-zA-Z0-9_-]+$/', self::freePath()],
             in_array($key, [
                 'allowAdminRegistration', 'allowSiteRegistration', 'displayAdminProfileType',
-                AppSetting::APPROVE_COMMENTS, AppSetting::CONFIRM_NEWSLETTER,
+                AppSetting::APPROVE_COMMENTS, AppSetting::CONFIRM_NEWSLETTER, AppSetting::LANGUAGE_ADDRESSES,
             ], true) => [
                 'nullable', Rule::in(['0', '1', 'true', 'false', true, false]),
             ],
+            $key === AppSetting::DEFAULT_LANGUAGE => ['nullable', Rule::in(SiteLanguages::AVAILABLE)],
             $key === 'adminProfileTypeLabel' => ['nullable', 'string', 'max:5000'],
             str_starts_with($key, 'translation.') => ['nullable', 'string', 'max:255'],
             str_starts_with($key, 'appearance.colors.'),

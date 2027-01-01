@@ -6,6 +6,7 @@ use Closure;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Models\Redirect;
 use Creopse\Creopse\Services\Redirects;
+use Creopse\Creopse\Services\SiteLanguages;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,7 +39,15 @@ class HandleMissingPages
 
         try {
             $address = Redirects::normalize($request->getRequestUri());
-            $redirect = $this->redirects->find($address);
+            $asked = $request->attributes->get(ReadLanguageOfAddress::ASKED);
+            $redirect = null;
+
+            // One written for this language comes first
+            if (is_string($asked) && $redirect = $this->redirects->find(Redirects::normalize($asked))) {
+                $address = Redirects::normalize($asked);
+            }
+
+            $redirect ??= $this->redirects->find($address);
 
             if ($redirect) {
                 $request->attributes->set(self::USED, $redirect);
@@ -75,7 +84,7 @@ class HandleMissingPages
 
     private function redirectTo(Request $request, Redirect $redirect, string $target): Response
     {
-        $url = str_starts_with($target, '/') ? $request->root().$target : $target;
+        $url = str_starts_with($target, '/') ? $request->root().$this->inLanguageOfPage($target) : $target;
 
         // The pages load each other with a script, which cannot follow a
         // redirect to another site
@@ -85,5 +94,16 @@ class HandleMissingPages
 
         // Otherwise a browser keeps a 301 for good, a wrong one included
         return redirect()->away($url, $redirect->is_permanent ? 301 : 302, ['Cache-Control' => 'private, max-age=3600']);
+    }
+
+    /**
+     * A target that names its language, or that is not a page, stays as it is.
+     */
+    private function inLanguageOfPage(string $target): string
+    {
+        $languages = app(SiteLanguages::class);
+        $named = preg_match('~^/('.implode('|', SiteLanguages::AVAILABLE).')(?=[/?#]|$)~', $target);
+
+        return $named || ! $languages->isPage($target) ? $target : $languages->localize($target);
     }
 }
