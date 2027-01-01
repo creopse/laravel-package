@@ -180,7 +180,7 @@ class GeoPluginApi
         $url = 'http://www.geoplugin.net/extras/nearby.gp'
             .'?lat='.urlencode($this->latitude)
             .'&long='.urlencode($this->longitude)
-            .'&radius='.urlencode($radius)
+            .'&radius='.(int) $radius
             .'&format=json';
 
         if (is_numeric($limit)) {

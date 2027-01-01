@@ -86,13 +86,12 @@ class DynamicPageController extends Controller
                                 'author' => trim((string) $newsArticle->author?->fullname) ?: null,
                                 'publishedAt' => Carbon::parse($newsArticle->published_at ?? $newsArticle->created_at)->toIso8601String(),
                                 'updatedAt' => $newsArticle->updated_at?->toIso8601String(),
-                                'image' => Functions::replaceEmptySpaces($newsArticle->featured_image_url) ?? asset('assets/images/creopse/icon.svg'),
+                                'image' => Functions::replaceEmptySpaces($newsArticle->featured_image_url) ?: asset('assets/images/creopse/icon.svg'),
                             ],
                         ]);
                     } else {
                         return $this->return404($request);
                     }
-                    break;
 
                 case PermalinkContentType::NEWS_CATEGORY->value:
                     $newsCategory = NewsCategory::where($permalink->content_param, $id)->first();
@@ -128,7 +127,6 @@ class DynamicPageController extends Controller
                     } else {
                         return $this->return404($request);
                     }
-                    break;
 
                 case PermalinkContentType::NEWS_TAG->value:
                     $newsTag = NewsTag::where($permalink->content_param, $id)->first();
@@ -159,7 +157,6 @@ class DynamicPageController extends Controller
                     } else {
                         return $this->return404($request);
                     }
-                    break;
 
                 case PermalinkContentType::CONTENT_MODEL->value:
                     $query = ContentModelItem::where('is_active', true)
@@ -182,7 +179,6 @@ class DynamicPageController extends Controller
                     } else {
                         return $this->return404($request);
                     }
-                    break;
 
                 default:
                     return $this->return404($request);

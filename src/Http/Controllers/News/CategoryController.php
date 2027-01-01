@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Lang;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class CategoryController extends Controller
 {
@@ -79,7 +80,7 @@ class CategoryController extends Controller
      * Show the articles of a category.
      *
      * @param  NewsCategory  $newsCategory  The category to show the articles of.
-     * @return Inertia\Response The rendered CategoryArticles view.
+     * @return Response The rendered CategoryArticles view.
      */
     public function showCategoryArticles(Request $request, NewsCategory $newsCategory)
     {

@@ -25,7 +25,7 @@ class MakeSection extends CreopseCommand
     /**
      * The console command aliases.
      *
-     * @var array
+     * @var array<string>
      */
     protected $aliases = ['creopse:add-section'];
 
@@ -134,9 +134,7 @@ class MakeSection extends CreopseCommand
         $stub = str_replace('{{ dataVar }}', Str::camel($argName).'Data', $stub);
         $stub = str_replace('{{ dataId }}', strtolower(Str::camel($argName)), $stub);
 
-        File::put($filePath, $stub);
-
-        if (File::exists($filePath)) {
+        if (File::put($filePath, $stub) !== false) {
             $this->info("[$argName] Component file '$fileName' created successfully.");
         } else {
             $this->warn("[$argName] Component file '$fileName' could not be created.");

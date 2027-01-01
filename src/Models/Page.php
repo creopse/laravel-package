@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Sluggable\HasSlug;
 use Spatie\Sluggable\SlugOptions;
 
+/**
+ * @property PageSection $pivot Only when read through the other model
+ */
 class Page extends Model
 {
     use HasFactory, HasSlug;
@@ -28,7 +31,7 @@ class Page extends Model
     /**
      * The relationships that should always be loaded.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $with = ['sections'];
 

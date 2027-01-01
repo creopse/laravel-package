@@ -20,7 +20,7 @@ class UpdateBaseInformation extends CreopseCommand
     /**
      * The console command aliases.
      *
-     * @var array
+     * @var array<string>
      */
     protected $aliases = ['creopse:update-app-info', 'creopse:edit-app-info', 'creopse:edit-base-info'];
 

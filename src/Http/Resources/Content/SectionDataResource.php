@@ -4,9 +4,13 @@ namespace Creopse\Creopse\Http\Resources\Content;
 
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Models\Page;
+use Creopse\Creopse\Models\Section;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin Section
+ */
 class SectionDataResource extends JsonResource
 {
     /**

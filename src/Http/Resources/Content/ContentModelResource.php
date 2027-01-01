@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources\Content;
 
+use Creopse\Creopse\Models\ContentModel;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin ContentModel
+ */
 class ContentModelResource extends JsonResource
 {
     /**

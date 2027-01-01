@@ -17,7 +17,7 @@ class UserCreateComment extends Notification
     /**
      * Create a new notification instance.
      */
-    public function __construct(private int $commentId, private int $articleId)
+    public function __construct(private int $commentId, protected int $articleId)
     {
         //
     }

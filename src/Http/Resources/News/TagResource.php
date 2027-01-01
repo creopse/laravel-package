@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources\News;
 
+use Creopse\Creopse\Models\NewsTag;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin NewsTag
+ */
 class TagResource extends JsonResource
 {
     /**

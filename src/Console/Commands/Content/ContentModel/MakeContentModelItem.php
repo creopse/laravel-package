@@ -26,7 +26,7 @@ class MakeContentModelItem extends CreopseCommand
     /**
      * The console command aliases.
      *
-     * @var array
+     * @var array<string>
      */
     protected $aliases = ['creopse:add-content-model-item'];
 

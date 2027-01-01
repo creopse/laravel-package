@@ -136,18 +136,4 @@ class DataChangeController extends Controller
             'DataChange deleted permanently successfully'
         );
     }
-
-    /**
-     * Restore the specified resource from storage.
-     */
-    public function restore(DataChange $dataChange)
-    {
-        $dataChange->restore();
-
-        return $this->sendResponse(
-            new DataChangeResource($dataChange),
-            ResponseStatusCode::OK,
-            'DataChange restored successfully'
-        );
-    }
 }

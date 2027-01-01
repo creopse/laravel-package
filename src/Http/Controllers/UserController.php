@@ -29,7 +29,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Inertia\Response;
 
 class UserController extends Controller
 {
@@ -344,7 +343,7 @@ class UserController extends Controller
      *
      * @param  Request  $request  The HTTP request object.
      * @param  string  $query  The search query.
-     * @return Response The rendered search products page.
+     * @return JsonResponse The users found.
      */
     public function searchUsers(Request $request, string $query = '')
     {

@@ -37,14 +37,16 @@ class MigrateSectionsData extends CreopseCommand
 
             // Get old database connection parameters
             $oldDbName = $this->argument('old_database');
-            $oldDbHost = $this->option('host') ?? env('DB_HOST', 'localhost');
-            $oldDbPort = $this->option('port') ?? env('DB_PORT', '3306');
-            $oldDbUser = $this->option('username') ?? env('DB_USERNAME', 'root');
-            $oldDbPass = $this->option('password') ?? env('DB_PASSWORD', '');
+            // Read from the configuration: .env is not loaded once it is cached
+            $current = (array) config('database.connections.'.config('database.default'));
+            $oldDbHost = $this->option('host') ?? $current['host'] ?? 'localhost';
+            $oldDbPort = $this->option('port') ?? $current['port'] ?? '3306';
+            $oldDbUser = $this->option('username') ?? $current['username'] ?? 'root';
+            $oldDbPass = $this->option('password') ?? $current['password'] ?? '';
 
             // Configure old database connection
             config(['database.connections.old_db' => [
-                'driver' => env('DB_CONNECTION', 'mysql'),
+                'driver' => $current['driver'] ?? 'mysql',
                 'host' => $oldDbHost,
                 'port' => $oldDbPort,
                 'database' => $oldDbName,

@@ -278,7 +278,7 @@ class MigrateSectionsDataIcon extends CreopseCommand
     private function normalizePathNumbers(string $pathData): string
     {
         // Round all numbers to 1 decimal to standardise precision
-        return preg_replace_callback('/-?\d+\.?\d*/', fn ($m) => round((float) $m[0], 1), $pathData);
+        return preg_replace_callback('/-?\d+\.?\d*/', fn ($m) => (string) round((float) $m[0], 1), $pathData);
     }
 
     private function countGeometryNodes(string $svg): int

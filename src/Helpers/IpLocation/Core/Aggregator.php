@@ -209,12 +209,12 @@ class Aggregator
         }
 
         // "loc" is a "lat,lon" string — split it safely
-        $coordinates = explode(',', $ipInfo->loc ?? ',');
+        $coordinates = array_pad(explode(',', $ipInfo->loc ?? ','), 2, null);
 
         return [
             'ip' => $ipInfo->ip,
-            'latitude' => $coordinates[0] ?? null,
-            'longitude' => $coordinates[1] ?? null,
+            'latitude' => $coordinates[0],
+            'longitude' => $coordinates[1],
             'continent' => '',         // ipinfo.io does not provide continent data on the free plan
             'country' => $ipInfo->country,
             'region' => $ipInfo->region,

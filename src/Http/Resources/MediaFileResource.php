@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources;
 
+use Creopse\Creopse\Models\MediaFile;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin MediaFile
+ */
 class MediaFileResource extends JsonResource
 {
     /**

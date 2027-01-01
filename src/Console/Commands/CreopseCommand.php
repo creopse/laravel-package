@@ -231,7 +231,10 @@ abstract class CreopseCommand extends Command
      * Resolve a raw value against a backed enum's cases. Returns the
      * matching case, or null with an error printed if no case matches.
      *
-     * @param  class-string<\BackedEnum>  $enumClass
+     * @template T of \BackedEnum
+     *
+     * @param  class-string<T>  $enumClass
+     * @return T|null
      */
     protected function resolveEnum(string $raw, string $enumClass, string $label): ?\BackedEnum
     {

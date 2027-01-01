@@ -15,9 +15,9 @@ use Creopse\Creopse\Models\NewsTag;
 use Creopse\Creopse\Services\ContentHistory;
 use Creopse\Creopse\Traits\ListsMonths;
 use Creopse\Creopse\Traits\ProtectsContent;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
@@ -257,7 +257,7 @@ class ArticleController extends Controller
      *
      * @param  Request  $request  The HTTP request object.
      * @param  string  $query  The search query.
-     * @return Response The rendered search articles page.
+     * @return Response The rendered search page.
      */
     public function showSearchResult(Request $request, string $query)
     {
@@ -285,7 +285,7 @@ class ArticleController extends Controller
      *
      * @param  Request  $request  The HTTP request object.
      * @param  string  $query  The search query.
-     * @return Response The rendered search articles page.
+     * @return JsonResponse The articles found.
      */
     public function searchArticles(Request $request, string $query = '')
     {
@@ -381,7 +381,7 @@ class ArticleController extends Controller
                 'title' => Functions::trans($newsArticle->title).' - '.$appName,
                 'description' => Functions::trans($newsArticle->summary),
                 'url' => $request->url(),
-                'image' => Functions::replaceEmptySpaces($newsArticle->featured_image_url) ?? asset('assets/images/creopse/icon.svg'),
+                'image' => Functions::replaceEmptySpaces($newsArticle->featured_image_url) ?: asset('assets/images/creopse/icon.svg'),
             ],
         ]);
     }
@@ -470,7 +470,7 @@ class ArticleController extends Controller
      * Return a collection of 250 most recent published news articles
      * for RSS feed.
      *
-     * @return AnonymousResourceCollection
+     * @return Collection<int, NewsArticle>
      */
     public static function getFeedItems()
     {

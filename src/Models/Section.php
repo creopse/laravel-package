@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\Sluggable\HasSlug;
 use Spatie\Sluggable\SlugOptions;
 
+/**
+ * @property PageSection $pivot Only when read through the other model
+ */
 class Section extends Model
 {
     use HasFactory, HasSlug;

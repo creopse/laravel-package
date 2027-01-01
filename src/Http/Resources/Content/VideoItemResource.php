@@ -3,9 +3,13 @@
 namespace Creopse\Creopse\Http\Resources\Content;
 
 use Creopse\Creopse\Http\Resources\PublicUserResource;
+use Creopse\Creopse\Models\VideoItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin VideoItem
+ */
 class VideoItemResource extends JsonResource
 {
     /**

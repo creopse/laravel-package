@@ -374,7 +374,7 @@ class ProviderController extends Controller
 
         if (strpos($username, '.') !== false) {
             $parts = explode('.', $username);
-            $firstname = $parts[0] ?? null;
+            $firstname = $parts[0];
             $lastname = $parts[1] ?? null;
         }
 

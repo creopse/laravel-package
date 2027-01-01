@@ -2,9 +2,13 @@
 
 namespace Creopse\Creopse\Http\Resources\News;
 
+use Creopse\Creopse\Models\NewsCategory;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin NewsCategory
+ */
 class CategoryResource extends JsonResource
 {
     /**
