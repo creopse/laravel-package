@@ -25,6 +25,7 @@ class PageBasicResource extends JsonResource
             'title' => $this->title,
             'position' => $this->position,
             'content' => $this->content,
+            'seo' => $this->seo,
             'sectionsCount' => $this->whenCounted('sections'),
             'createdAt' => $this->created_at,
             'updatedAt' => $this->updated_at,

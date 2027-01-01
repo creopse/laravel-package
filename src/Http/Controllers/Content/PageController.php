@@ -49,6 +49,7 @@ class PageController extends Controller
                 'name' => $request->input('name'),
                 'title' => $request->input('title'),
                 'content' => $request->input('content'),
+                'seo' => $request->input('seo'),
                 'position' => $request->input('position', 0),
                 'sections_order' => $request->input('sections_order'),
                 'sections_disabled' => $request->input('sections_disabled'),
@@ -103,7 +104,7 @@ class PageController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Page $page)
+    public function update(PageRequest $request, Page $page)
     {
         if ($refusal = $this->refuseIfChanged($request, ContentHistory::PAGE, $page->id)) {
             return $refusal;

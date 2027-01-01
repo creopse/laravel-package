@@ -113,15 +113,20 @@ class HandleInertiaRequests extends Middleware
 
         $title = isset($menuItem) ? (Functions::trans($menuItem->title).' - '.$name) : $name;
 
+        // What the page says of itself comes first. An address that leads to one
+        // section of the page keeps its own title.
+        $page = $pageData?->resource;
+        $seoTitle = isset($menuItem->section_key) ? '' : $page?->seoText('title');
+
         return array_merge(parent::share($request), [
             ...$siteProps,
             'pageData' => $pageData,
             'sectionData' => $sectionData,
             'defaultMeta' => [
-                'title' => $title,
-                'description' => $description,
+                'title' => $seoTitle ?: $title,
+                'description' => $page?->seoText('description') ?: $description,
                 'url' => $request->url(),
-                'image' => $icon,
+                'image' => $page?->seoImageUrl() ?: $icon,
                 'favicon' => $icon,
             ],
         ]);

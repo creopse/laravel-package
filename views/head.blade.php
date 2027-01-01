@@ -16,7 +16,7 @@
     $information = data_get($props, 'appInformation');
     $siteName = data_get(collect($information)->firstWhere('key', 'name'), 'value') ?: config('app.name');
 
-    $publisher = array_filter(['@type' => 'Organization', 'name' => $siteName, 'url' => url('/'), 'logo' => data_get($props, 'defaultMeta.image')]);
+    $publisher = array_filter(['@type' => 'Organization', 'name' => $siteName, 'url' => url('/'), 'logo' => data_get($props, 'defaultMeta.favicon')]);
 
     $structuredData = match (true) {
         $isArticle => array_filter([

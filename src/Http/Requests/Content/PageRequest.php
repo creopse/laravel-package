@@ -26,9 +26,14 @@ class PageRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'name' => 'required|string',
-            'title' => 'required|string',
+        $seo = [
+            'seo' => 'nullable|array:title,description,image',
+            'seo.title' => 'nullable|string|max:2000',
+            'seo.description' => 'nullable|string|max:5000',
+            'seo.image' => 'nullable|string|max:2000',
         ];
+
+        // A change only sends what it changes
+        return $this->isMethod('post') ? ['name' => 'required|string', 'title' => 'required|string', ...$seo] : $seo;
     }
 }
