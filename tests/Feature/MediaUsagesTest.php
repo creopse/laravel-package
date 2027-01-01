@@ -157,3 +157,16 @@ it('replaces a file from the command line, in the contents too', function () {
     expect($file->fresh()->path)->toStartWith('branding/')
         ->and(AppInformation::where('key', 'logo')->value('value'))->toBe($file->fresh()->path);
 });
+
+it('gives the file to those who read the library', function () {
+    $file = storedMedia();
+
+    signInForUsages(PermissionList::VIEW_USERS);
+    $this->getJson("/api/media-files/{$file->id}/download")->assertForbidden();
+
+    signInForUsages(PermissionList::VIEW_MEDIA);
+    $this->get("/api/media-files/{$file->id}/download")->assertOk()->assertHeader('content-type', 'image/png')->assertDownload();
+
+    Storage::disk('public')->delete($file->path);
+    $this->getJson("/api/media-files/{$file->id}/download")->assertNotFound();
+});

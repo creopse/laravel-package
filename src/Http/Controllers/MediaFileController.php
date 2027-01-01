@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MediaFileController extends Controller
 {
@@ -103,6 +104,19 @@ class MediaFileController extends Controller
     public function show(MediaFile $mediaFile)
     {
         return $this->sendResponse(new MediaFileResource($mediaFile));
+    }
+
+    /**
+     * The file itself, for the image editor of the panel: its public address
+     * can be on another domain, which a script cannot read.
+     */
+    public function download(MediaFile $mediaFile): JsonResponse|StreamedResponse
+    {
+        if (! $mediaFile->path || ! Storage::disk('public')->exists($mediaFile->path)) {
+            return $this->sendResponse(null, ResponseStatusCode::NOT_FOUND, 'File not found');
+        }
+
+        return Storage::disk('public')->download($mediaFile->path);
     }
 
     /**
