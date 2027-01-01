@@ -97,6 +97,7 @@ use Creopse\Creopse\Models\NewsletterEmail;
 use Creopse\Creopse\Models\TrustedDevice;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Observers\ContentObserver;
+use Creopse\Creopse\Services\ImageAlts;
 use Creopse\Creopse\Services\PluginSettings;
 use Creopse\Creopse\Traits\DetectsLaravelVersion;
 use Illuminate\Auth\AuthenticationException;
@@ -107,6 +108,7 @@ use Illuminate\Config\Repository;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Exceptions\Handler;
@@ -123,11 +125,13 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Inertia\Inertia;
+use Inertia\Ssr\SsrState;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
@@ -405,6 +409,18 @@ class CreopseServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'creopse');
         // Views the sites include, without having a copy of them
         $this->loadViewsFrom(__DIR__.'/../views', 'creopse');
+
+        // The root view of the site, for the first page
+        View::composer('app', function (ViewContract $view) {
+            $page = $view->getData()['page'] ?? null;
+
+            if (is_array($page) && isset($page['component'])) {
+                $page = app(ImageAlts::class)->addTo($page);
+
+                $view->with('page', $page);
+                app(SsrState::class)->setPage($page);
+            }
+        });
 
         // Load migrations
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');

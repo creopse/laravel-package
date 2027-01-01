@@ -32,6 +32,7 @@ class MediaFileResource extends JsonResource
             'extension' => $this->extension,
             'mimeType' => $this->mime_type,
             'title' => $this->title,
+            'alt' => $this->alt,
             'description' => $this->description,
             'additionalMetadata' => $this->additional_metadata,
             'deletedAt' => $this->deleted_at,

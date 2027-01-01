@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Http\Middleware;
 
+use Closure;
 use Creopse\Creopse\Helpers\Functions;
 use Creopse\Creopse\Http\Resources\Ads\AdIdentifierResource;
 use Creopse\Creopse\Http\Resources\Ads\AdResource;
@@ -25,11 +26,15 @@ use Creopse\Creopse\Models\Page;
 use Creopse\Creopse\Models\Permalink;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\VideoSetting;
+use Creopse\Creopse\Services\ImageAlts;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Middleware;
+use Inertia\Support\Header;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -50,6 +55,21 @@ class HandleInertiaRequests extends Middleware
     public function version(Request $request): ?string
     {
         return parent::version($request);
+    }
+
+    /**
+     * The first page is a view, which has its alternative texts from the
+     * service provider. The next ones are read as JSON.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = parent::handle($request, $next);
+
+        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
+            $response->setContent(app(ImageAlts::class)->addToJson((string) $response->getContent(), $request));
+        }
+
+        return $response;
     }
 
     /**

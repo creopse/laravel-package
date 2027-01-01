@@ -56,6 +56,9 @@ Route::middleware('auth:sanctum')->group(function () use ($readMedia, $uploadMed
         // Upload media file
         Route::post('/upload', [MediaFileController::class, 'upload'])->middleware($uploadMedia)->name('upload');
 
+        // Change the alternative text of a media file
+        Route::put('/{mediaFile}', [MediaFileController::class, 'update'])->middleware($uploadMedia)->whereNumber('mediaFile')->name('update');
+
         // Replace media file
         Route::post('/replace/{mediaFile}', [MediaFileController::class, 'replace'])->middleware($uploadMedia)->name('replace');
 
