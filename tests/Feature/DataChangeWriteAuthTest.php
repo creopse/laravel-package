@@ -26,15 +26,15 @@ function makeDataChange(string $tableName): DataChange
 }
 
 it('still allows anonymous reads', function () {
-    $dataChange = makeDataChange('sections');
+    $dataChange = makeDataChange('things');
 
     $this->getJson('/api/data-changes')->assertOk();
     $this->getJson("/api/data-changes/{$dataChange->id}")->assertOk();
-    $this->getJson('/api/data-changes/table/sections')->assertOk();
+    $this->getJson('/api/data-changes/table/things')->assertOk();
 });
 
 it('refuses anonymous writes', function () {
-    $dataChange = makeDataChange('sections');
+    $dataChange = makeDataChange('things');
 
     $this->postJson('/api/data-changes', ['table_name' => 'pages'])
         ->assertStatus(401);
@@ -45,14 +45,14 @@ it('refuses anonymous writes', function () {
     $this->deleteJson("/api/data-changes/{$dataChange->id}")
         ->assertStatus(401);
 
-    expect($dataChange->refresh()->table_name)->toBe('sections');
+    expect($dataChange->refresh()->table_name)->toBe('things');
 });
 
 it('does not mass-assign an authenticated update beyond table_name/change_id', function () {
     $user = User::factory()->create();
     Sanctum::actingAs($user, ['*']);
 
-    $dataChange = makeDataChange('sections');
+    $dataChange = makeDataChange('things');
 
     $this->putJson("/api/data-changes/{$dataChange->id}", [
         'table_name' => 'sections-renamed',

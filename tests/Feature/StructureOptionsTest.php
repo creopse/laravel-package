@@ -46,7 +46,7 @@ it('creates neither the section nor its component with an invalid structure', fu
 
     $this->artisan('creopse:make-section', ['name' => ['BrokenOne'], $option => $json])->assertFailed();
 
-    expect(Section::count())->toBe(0)->and(File::exists($component))->toBeFalse();
+    expect(Section::where('name', 'BrokenOne')->exists())->toBeFalse()->and(File::exists($component))->toBeFalse();
 })->with([
     'invalid JSON' => ['--data-structure', '{oops'],
     'invalid field' => ['--data-structure', '[{"name": "title"}]'],

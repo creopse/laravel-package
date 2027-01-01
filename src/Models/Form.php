@@ -1,0 +1,76 @@
+<?php
+
+namespace Creopse\Creopse\Models;
+
+use Creopse\Creopse\Casts\Json;
+use Creopse\Creopse\Helpers\Functions;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A form of the site, made in the panel.
+ *
+ * @property int $id
+ * @property string $name what the pages of the site call it
+ * @property string $title
+ * @property array<int, array<string, mixed>> $fields
+ * @property array<string, mixed> $settings
+ * @property bool $is_active
+ */
+class Form extends Model
+{
+    /** What the visitors need: the recipients, among others, are not for them */
+    private const PUBLIC_SETTINGS = ['submit_label', 'success_message'];
+
+    protected $guarded = [];
+
+    protected $casts = [
+        'fields' => Json::class,
+        'settings' => Json::class,
+        'is_active' => 'boolean',
+    ];
+
+    protected static function booted(): void
+    {
+        // The database would delete the messages, but not their files
+        static::deleting(fn (Form $form) => $form->messages()->lazyById()->each->delete());
+    }
+
+    /**
+     * @return HasMany<FormMessage, $this>
+     */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(FormMessage::class);
+    }
+
+    public function setting(string $key): mixed
+    {
+        return $this->settings[$key] ?? null;
+    }
+
+    /**
+     * A text written in each language, or the same for all.
+     */
+    public static function textOf(mixed $text): string
+    {
+        if (! is_string($text)) {
+            return '';
+        }
+
+        return is_array(json_decode($text, true)) ? Functions::trans($text) : $text;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toSite(): array
+    {
+        return [
+            'name' => $this->name,
+            'title' => $this->title,
+            'fields' => $this->fields,
+            'settings' => array_intersect_key($this->settings, array_flip(self::PUBLIC_SETTINGS)),
+        ];
+    }
+}

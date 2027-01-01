@@ -48,6 +48,7 @@ enum PermissionList: string
     case VIEW_CONTENT = 'view-content';
     case MANAGE_CONTENT = 'manage-content';
     case USE_VISUAL_EDITOR = 'use-visual-editor';
+    case MANAGE_FORM_MESSAGES = 'manage-form-messages';
 
     /**
      * Get the human-readable label for the permission
@@ -90,6 +91,7 @@ enum PermissionList: string
             self::VIEW_CONTENT => '{"fr": "Voir le contenu", "en": "View content"}',
             self::MANAGE_CONTENT => '{"fr": "Gérer le contenu", "en": "Manage content"}',
             self::USE_VISUAL_EDITOR => '{"fr": "Utiliser l\'éditeur visuel", "en": "Use visual editor"}',
+            self::MANAGE_FORM_MESSAGES => '{"fr": "Traiter les messages des formulaires", "en": "Handle the messages of the forms"}',
         };
     }
 
@@ -134,6 +136,7 @@ enum PermissionList: string
             self::VIEW_CONTENT => '{"fr": "Consulter le module de gestion de contenu", "en": "View content management module"}',
             self::MANAGE_CONTENT => '{"fr": "Gérer le contenu", "en": "Manage content"}',
             self::USE_VISUAL_EDITOR => '{"fr": "Utiliser l\'éditeur visuel", "en": "Use visual editor"}',
+            self::MANAGE_FORM_MESSAGES => '{"fr": "Lire, exporter et supprimer ce que les visiteurs envoient avec les formulaires", "en": "Read, export and delete what the visitors send with the forms"}',
         };
     }
 
@@ -177,7 +180,8 @@ enum PermissionList: string
 
             self::VIEW_CONTENT,
             self::MANAGE_CONTENT,
-            self::USE_VISUAL_EDITOR => 'content',
+            self::USE_VISUAL_EDITOR,
+            self::MANAGE_FORM_MESSAGES => 'content',
         };
     }
 

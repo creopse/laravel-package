@@ -77,6 +77,7 @@ use Creopse\Creopse\Console\Commands\SendNewsletter;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
 use Creopse\Creopse\Console\Commands\Update;
 use Creopse\Creopse\Database\Seeders\DatabaseSeeder;
+use Creopse\Creopse\Events\Content\FormMessageEvent;
 use Creopse\Creopse\Events\Content\UserEntryEvent;
 use Creopse\Creopse\Helpers\AdminUrl;
 use Creopse\Creopse\Helpers\Functions;
@@ -90,6 +91,8 @@ use Creopse\Creopse\Http\Middleware\HandleMissingPages;
 use Creopse\Creopse\Http\Middleware\LogSessionHistory;
 use Creopse\Creopse\Http\Middleware\ReadLanguageOfAddress;
 use Creopse\Creopse\Listeners\ContentSubscriber;
+use Creopse\Creopse\Listeners\TellFormMessage;
+use Creopse\Creopse\Models\FormMessage;
 use Creopse\Creopse\Models\LoginCode;
 use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\Menu;
@@ -243,6 +246,7 @@ class CreopseServiceProvider extends ServiceProvider
         $this->app->make(ContentObserver::class)->watch();
 
         $this->app->booted(fn () => $this->notifyOfForms());
+        Event::listen(FormMessageEvent::class, TellFormMessage::class);
         $this->app->make(HttpKernel::class)->pushMiddleware(ReadLanguageOfAddress::class)->pushMiddleware(HandleMissingPages::class);
 
         // Hook into the application's scheduler
@@ -262,9 +266,9 @@ class CreopseServiceProvider extends ServiceProvider
             $schedule->command('auth:clear-resets')->everyFifteenMinutes();
 
             // Expired codes and devices, what is older than a year in the log, the
-            // newsletter addresses that nobody confirmed, and the missing pages that
-            // nobody asks for any more
-            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class, NewsletterEmail::class, MissingPage::class]])->daily();
+            // newsletter addresses that nobody confirmed, the missing pages that
+            // nobody asks for any more, and the messages that a form no longer keeps
+            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class, NewsletterEmail::class, MissingPage::class, FormMessage::class]])->daily();
 
             // The articles published for later, whose time came
             $schedule->call(fn (ContentObserver $observer) => $observer->tellScheduled())

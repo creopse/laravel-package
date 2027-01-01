@@ -101,6 +101,11 @@ return [
     |   the same address, and share the same limit.
     | - max_size_kb: the largest content of a form, in kilobytes. 0 removes it.
     | - check_required: refuses a form that leaves a required field empty.
+    | - disk: the disk of config/filesystems.php that keeps the files joined to
+    |   the messages. It must not be public.
+    | - file_types: the accepted extensions, null for the usual documents and
+    |   images.
+    | - max_file_size_kb: the largest file, in kilobytes.
     |
     */
     'forms' => [
@@ -108,6 +113,9 @@ return [
         'per_hour' => env('CREOPSE_FORMS_PER_HOUR', 60),
         'max_size_kb' => env('CREOPSE_FORMS_MAX_SIZE_KB', 256),
         'check_required' => env('CREOPSE_FORMS_CHECK_REQUIRED', true),
+        'disk' => env('CREOPSE_FORMS_DISK', 'local'),
+        'file_types' => null,
+        'max_file_size_kb' => env('CREOPSE_FORMS_MAX_FILE_SIZE_KB', 10240),
     ],
 
     /*
