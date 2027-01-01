@@ -11,6 +11,11 @@ enum ResponseErrorCode: string
 
     case DRAFT_CHANGED = 'content/draft_changed';
 
+    // Redirects
+    case REDIRECT_SOURCE_REFUSED = 'redirect/source_refused';
+    case REDIRECT_ALREADY_EXISTS = 'redirect/already_exists';
+    case REDIRECT_LOOP = 'redirect/loop';
+
     // Newsletter
     case NEWSLETTER_ALREADY_SENDING = 'newsletter/already_sending';
     case NEWSLETTER_NO_RECIPIENT = 'newsletter/no_recipient';

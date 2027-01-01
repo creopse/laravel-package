@@ -14,6 +14,8 @@ use Creopse\Creopse\Http\Controllers\Content\MenuSettingController;
 use Creopse\Creopse\Http\Controllers\Content\PageController;
 use Creopse\Creopse\Http\Controllers\Content\PermalinkController;
 use Creopse\Creopse\Http\Controllers\Content\SectionController;
+use Creopse\Creopse\Http\Controllers\MissingPageController;
+use Creopse\Creopse\Http\Controllers\RedirectController;
 use Creopse\Creopse\Services\ContentHistory;
 use Illuminate\Support\Facades\Route;
 
@@ -70,6 +72,12 @@ Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_CONTENT-
     Route::get('sections/{slug}/link/{linkId}/page/{pageId}', [SectionController::class, 'showLinkedSection'])->name('sections.show.linked');
 
     Route::put('permalinks', [PermalinkController::class, 'updateAll'])->name('permalinks.update.all');
+
+    Route::apiResource('redirects', RedirectController::class)->except(['show']);
+
+    Route::delete('missing-pages', [MissingPageController::class, 'clear'])->name('missing-pages.clear');
+
+    Route::apiResource('missing-pages', MissingPageController::class)->only(['index', 'update', 'destroy']);
 });
 
 // The controller asks for the permission that goes with the type of content

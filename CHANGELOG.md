@@ -9,6 +9,8 @@
 - **The server checks the forms of the site.** What a visitor sends to a user-editable content model has to follow its data structure: the required fields, the numbers, and the addresses of the `email` fields. An empty form, or one over 256 KB, is refused. The answer is a `422` with the errors of each field, in the language of the browser. The fields that the model does not declare are still accepted.
 - **A visitor can send 10 forms per minute and 60 per hour**, comments of the news included. Behind a proxy such as Cloudflare, declare it as trusted in Laravel: without that, all the visitors share the same limit. `CREOPSE_FORMS_PER_MINUTE` and `CREOPSE_FORMS_PER_HOUR` change these limits.
 - **The forms can hold a trap for robots**, the `SpamTrap` component of `@creopse/vue` and `@creopse/react`. A form sent with this hidden field filled is not saved, and nobody is notified.
+- **Redirects**, in Content management. An old address leads to the new one, with a permanent (301) or temporary (302) redirect. `/blog/*` stands for all the addresses under `/blog/`, and `/news/*` as a destination keeps what follows. A page that exists always comes first: a redirect never hides it.
+- **The missing pages**, on the same screen: the addresses that visitors ask for and that lead to nothing, how many times, and the page that led there. One click makes a redirect of it. What the robots try at random is left out, and an address that nobody has asked for in 90 days is forgotten. The parameters of the addresses are not kept.
 
 ### Fixed
 
