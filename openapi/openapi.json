@@ -1039,6 +1039,378 @@
     }
    }
   },
+  "/assistant/alt-estimate": {
+   "get": {
+    "operationId": "getAssistantAltEstimate",
+    "tags": [
+     "Tools"
+    ],
+    "summary": "About what the alternative text of an image costs",
+    "description": "The average of the last ones with the model of the settings, or a usual price before the first.\n\nPermission: `use-assistant`.",
+    "x-permissions": [
+     "use-assistant"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "object",
+           "properties": {
+            "perImage": {
+             "type": "number",
+             "description": "In dollars"
+            },
+            "remaining": {
+             "type": "number",
+             "description": "Before the monthly limit, in dollars"
+            }
+           },
+           "required": [
+            "perImage",
+            "remaining"
+           ]
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/401"
+     },
+     "403": {
+      "$ref": "#/components/responses/403"
+     },
+     "429": {
+      "$ref": "#/components/responses/429"
+     }
+    }
+   }
+  },
+  "/assistant/media-files/{mediaFile}/alt": {
+   "post": {
+    "operationId": "postAssistantMediaFilesByMediaFileAlt",
+    "tags": [
+     "Tools"
+    ],
+    "summary": "Propose the alternative text of an image",
+    "description": "Nothing is saved: send the text that suits you with `PUT /media-files/{mediaFile}`. Each request is paid by the site.\n\nPermission: `upload-media`.",
+    "x-permissions": [
+     "upload-media"
+    ],
+    "parameters": [
+     {
+      "name": "mediaFile",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "object",
+           "properties": {
+            "alt": {
+             "$ref": "#/components/schemas/AssistantTexts"
+            }
+           },
+           "required": [
+            "alt"
+           ]
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/401"
+     },
+     "403": {
+      "$ref": "#/components/responses/403"
+     },
+     "404": {
+      "$ref": "#/components/responses/404"
+     },
+     "422": {
+      "description": "`assistant/image_not_read`: not an image, or one that the server cannot read, such as an SVG. `assistant/refused`: the assistant declined to write it",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/429"
+     },
+     "503": {
+      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/assistant/pages/{page}/seo": {
+   "post": {
+    "operationId": "postAssistantPagesByPageSeo",
+    "tags": [
+     "Tools"
+    ],
+    "summary": "Propose the title and the description of a page for the search engines",
+    "description": "From the texts of the page as it is published. Nothing is saved: send the texts that suit you with `PUT /pages/{page}`. Each request is paid by the site.\n\nPermission: `manage-content`.",
+    "x-permissions": [
+     "manage-content"
+    ],
+    "parameters": [
+     {
+      "name": "page",
+      "in": "path",
+      "required": true,
+      "description": "Its `slug`",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "object",
+           "properties": {
+            "title": {
+             "$ref": "#/components/schemas/AssistantTexts"
+            },
+            "description": {
+             "$ref": "#/components/schemas/AssistantTexts"
+            }
+           },
+           "required": [
+            "title",
+            "description"
+           ]
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/401"
+     },
+     "403": {
+      "$ref": "#/components/responses/403"
+     },
+     "404": {
+      "$ref": "#/components/responses/404"
+     },
+     "422": {
+      "description": "`assistant/no_text`: the page has no text. `assistant/refused`: the assistant declined to write it",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/429"
+     },
+     "503": {
+      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/assistant/settings": {
+   "get": {
+    "operationId": "getAssistantSettings",
+    "tags": [
+     "Tools"
+    ],
+    "summary": "The settings of the AI assistant",
+    "description": "The key is never given.\n\nPermission: `manage-app-settings`.",
+    "x-permissions": [
+     "manage-app-settings"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/AssistantSettings"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/401"
+     },
+     "403": {
+      "$ref": "#/components/responses/403"
+     },
+     "429": {
+      "$ref": "#/components/responses/429"
+     }
+    }
+   },
+   "put": {
+    "operationId": "putAssistantSettings",
+    "tags": [
+     "Tools"
+    ],
+    "summary": "Change the settings of the AI assistant",
+    "description": "A new key is tried before it is saved.\n\nPermission: `manage-app-settings`.",
+    "x-permissions": [
+     "manage-app-settings"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "apiKey": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Key of the Claude API. Missing, the one already there stays; empty, it is removed"
+         },
+         "model": {
+          "type": "string",
+          "enum": [
+           "claude-opus-5-6",
+           "claude-sonnet-5-6",
+           "claude-haiku-5-5"
+          ]
+         },
+         "monthlyLimit": {
+          "type": "integer",
+          "description": "In dollars, 1 to 1000"
+         }
+        },
+        "required": [
+         "model",
+         "monthlyLimit"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/AssistantSettings"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/401"
+     },
+     "403": {
+      "$ref": "#/components/responses/403"
+     },
+     "422": {
+      "$ref": "#/components/responses/422"
+     },
+     "429": {
+      "$ref": "#/components/responses/429"
+     },
+     "503": {
+      "description": "The key could not be used: `assistant/key_refused`, `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/auth/apple": {
    "post": {
     "operationId": "postAuthApple",
@@ -27649,6 +28021,16 @@
      "translation/quota",
      "translation/unreachable",
      "translation/failed",
+     "assistant/not_configured",
+     "assistant/key_refused",
+     "assistant/no_credit",
+     "assistant/limit_reached",
+     "assistant/busy",
+     "assistant/unreachable",
+     "assistant/failed",
+     "assistant/refused",
+     "assistant/image_not_read",
+     "assistant/no_text",
      "auth/login_failed",
      "auth/registration_failed",
      "auth/registration_disabled",
@@ -31411,6 +31793,54 @@
      "frequency",
      "keep",
      "media"
+    ]
+   },
+   "AssistantSettings": {
+    "type": "object",
+    "properties": {
+     "hasKey": {
+      "type": "boolean"
+     },
+     "model": {
+      "type": "string"
+     },
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Those that can be chosen"
+     },
+     "monthlyLimit": {
+      "type": "integer",
+      "description": "In dollars"
+     },
+     "spent": {
+      "type": "number",
+      "description": "Since the first day of the month, in dollars"
+     }
+    },
+    "required": [
+     "hasKey",
+     "model",
+     "models",
+     "monthlyLimit",
+     "spent"
+    ]
+   },
+   "AssistantTexts": {
+    "type": "object",
+    "properties": {
+     "fr": {
+      "type": "string"
+     },
+     "en": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "fr",
+     "en"
     ]
    },
    "DataChange": {

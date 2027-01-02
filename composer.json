@@ -76,7 +76,8 @@
         "arkn/laravel-convert-case-middleware": "^1.1",
         "phpseclib/phpseclib": "~3.0",
         "spatie/laravel-permission": "^6.24",
-        "web-auth/webauthn-lib": "^5.3.18"
+        "web-auth/webauthn-lib": "^5.3.18",
+        "anthropic-ai/sdk": "^1.25"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",
@@ -95,7 +96,8 @@
     },
     "config": {
         "allow-plugins": {
-            "pestphp/pest-plugin": false
+            "pestphp/pest-plugin": false,
+            "php-http/discovery": false
         },
         "process-timeout": 600,
         "policy": {

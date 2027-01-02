@@ -11,6 +11,11 @@ $webhook = ['name' => 'string', 'url' => 'string # Starts with `https://`', 'eve
 $plugin = ['status' => 'string', 'id' => 'string', 'version?' => 'string'];
 $pluginErrors = [422 => '`plugin/invalid`, `plugin/other`, `plugin/broken`, `plugin/needs_core`, `plugin/needs` or `plugin/needed_by`'];
 
+$assistantErrors = fn (string $about) => [
+    422 => $about.'. `assistant/refused`: the assistant declined to write it',
+    503 => '`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`',
+];
+
 return [
     'Forms' => [
         'GET /site-forms/{name}' => ['A form to show on the site', 'Only if it is active. `name` can be a former one.', 'returns' => '@SiteForm'],
@@ -176,6 +181,35 @@ return [
             'body' => ['text' => 'string', 'target' => 'string # Language, such as `fr`'],
             'returns' => ['text' => 'string'],
             'errors' => [503 => '`translation/not_configured`, `translation/key_refused`, `translation/quota`, `translation/unreachable` or `translation/failed`'],
+        ],
+        'GET /assistant/settings' => ['The settings of the AI assistant', 'The key is never given.', 'returns' => '@AssistantSettings'],
+        'PUT /assistant/settings' => [
+            'Change the settings of the AI assistant',
+            'A new key is tried before it is saved.',
+            'body' => [
+                'apiKey?' => 'string? # Key of the Claude API. Missing, the one already there stays; empty, it is removed',
+                'model' => 'enum(claude-opus-5-6|claude-sonnet-5-6|claude-haiku-5-5)',
+                'monthlyLimit' => 'int # In dollars, 1 to 1000',
+            ],
+            'returns' => '@AssistantSettings',
+            'errors' => [503 => 'The key could not be used: `assistant/key_refused`, `assistant/busy`, `assistant/unreachable` or `assistant/failed`'],
+        ],
+        'GET /assistant/alt-estimate' => [
+            'About what the alternative text of an image costs',
+            'The average of the last ones with the model of the settings, or a usual price before the first.',
+            'returns' => ['perImage' => 'number # In dollars', 'remaining' => 'number # Before the monthly limit, in dollars'],
+        ],
+        'POST /assistant/media-files/{mediaFile}/alt' => [
+            'Propose the alternative text of an image',
+            'Nothing is saved: send the text that suits you with `PUT /media-files/{mediaFile}`. Each request is paid by the site.',
+            'returns' => ['alt' => '@AssistantTexts'],
+            'errors' => $assistantErrors('`assistant/image_not_read`: not an image, or one that the server cannot read, such as an SVG'),
+        ],
+        'POST /assistant/pages/{page}/seo' => [
+            'Propose the title and the description of a page for the search engines',
+            'From the texts of the page as it is published. Nothing is saved: send the texts that suit you with `PUT /pages/{page}`. Each request is paid by the site.',
+            'returns' => ['title' => '@AssistantTexts', 'description' => '@AssistantTexts'],
+            'errors' => $assistantErrors('`assistant/no_text`: the page has no text'),
         ],
         'POST /email' => [
             'Send an e-mail',

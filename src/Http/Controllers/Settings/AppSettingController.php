@@ -8,6 +8,7 @@ use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Http\Controllers\Controller;
 use Creopse\Creopse\Models\AppSetting;
 use Creopse\Creopse\Services\AppSettingRules;
+use Creopse\Creopse\Services\Assistant\AssistantSettings;
 use Creopse\Creopse\Services\Backups\Backups;
 use Creopse\Creopse\Services\LoginCodes;
 use Creopse\Creopse\Services\PluginSettings;
@@ -50,7 +51,10 @@ class AppSettingController extends Controller
             : AppSetting::where('key', 'not like', 'translation.%');
 
         // A plugin has its own screen, and may ask for another permission
-        $settings = $settings->where('key', 'not like', PluginSettings::PREFIX.'%')->get();
+        $settings = $settings->where('key', 'not like', PluginSettings::PREFIX.'%')
+            // Read by AssistantController only, which keeps its key
+            ->where('key', 'not like', AssistantSettings::PREFIX.'%')
+            ->get();
 
         // Until it is chosen, the one of the configuration
         if ($settings->where('key', AppSetting::DEFAULT_LANGUAGE)->whereNotNull('value')->isEmpty()) {
@@ -62,6 +66,13 @@ class AppSettingController extends Controller
             $settings->push(new AppSetting([
                 'key' => 'translation.available',
                 'value' => Translator::isConfigured() ? '1' : '0',
+            ]));
+        }
+
+        if ($user->can(PermissionList::USE_ASSISTANT->value)) {
+            $settings->push(new AppSetting([
+                'key' => AssistantSettings::PREFIX.'available',
+                'value' => AssistantSettings::key() !== null ? '1' : '0',
             ]));
         }
 
@@ -90,7 +101,7 @@ class AppSettingController extends Controller
                 // Told by the server
                 'translation.available',
             ])
-            ->reject(fn ($value, $key) => str_starts_with($key, PluginSettings::PREFIX))
+            ->reject(fn ($value, $key) => Str::startsWith($key, [PluginSettings::PREFIX, AssistantSettings::PREFIX]))
             ->all();
 
         if ($errors = AppSettingRules::errors($settings)) {

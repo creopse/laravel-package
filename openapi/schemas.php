@@ -468,5 +468,13 @@ return [
         'name' => 'string?',
     ],
     'BackupSettings' => ['frequency' => 'enum(off|daily|weekly|monthly)', 'keep' => 'int # How many backups to keep, 1 to 60', 'media' => 'bool'],
+    'AssistantSettings' => [
+        'hasKey' => 'bool',
+        'model' => 'string',
+        'models' => '[string] # Those that can be chosen',
+        'monthlyLimit' => 'int # In dollars',
+        'spent' => 'number # Since the first day of the month, in dollars',
+    ],
+    'AssistantTexts' => ['fr' => 'string', 'en' => 'string'],
     'DataChange' => ['id' => 'int', 'tableName' => 'string', 'changeId' => 'string', ...$dates],
 ];

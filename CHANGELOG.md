@@ -22,6 +22,7 @@
 - **A page can be hidden from the search engines**, in its **Search engines** settings. Visitors still open it, but the site answers with `X-Robots-Tag: noindex` and leaves it out of the sitemap. Hiding the page that shows articles or content items hides them all. The templates have nothing to change.
 - **The images without an alternative text** can be listed alone in the media library.
 - **An OpenAPI description of the API**, in `openapi/openapi.json`: the addresses, what they take, what they answer, their errors and the permissions they need. Import it in Postman, Insomnia or Bruno, or make a typed client from it. The tests compare it with each answer of the API.
+- **An AI assistant**, off until a key of the Claude API is set in the **Assistant** settings. It proposes the alternative text of the images, one by one or for all those that have none, and the title and the description of a page for the search engines, in each language. Nothing is saved before someone has read it. The settings hold the model and a monthly limit ($10 by default), and show what was spent; the price of a batch of images is estimated before it starts. It has its own permission, given to the admins. Only the image or the texts of the page are sent, never the messages of the forms nor the accounts.
 
 ### Fixed
 

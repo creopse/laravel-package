@@ -44,6 +44,7 @@ enum UserRole: string
                 PermissionList::MANAGE_CONTENT->value,
                 PermissionList::USE_VISUAL_EDITOR->value,
                 PermissionList::MANAGE_FORM_MESSAGES->value,
+                PermissionList::USE_ASSISTANT->value,
             ],
             self::USER => [
                 PermissionList::VIEW_DASHBOARD->value,
