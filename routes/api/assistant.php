@@ -16,6 +16,9 @@ Route::middleware('auth:sanctum')->prefix('/assistant')->name('assistant.')->gro
         Route::put('/settings', [AssistantController::class, 'updateSettings'])->middleware('throttle:10,1,assistant-settings')->name('settings.update');
     });
 
+    Route::get('/alt-estimate', [AssistantController::class, 'altEstimate'])
+        ->middleware('permission:'.PermissionList::USE_ASSISTANT->value)->name('alt-estimate');
+
     // Paid by the site: for those who have its permission, and that of what the text is for
     Route::middleware(['permission:'.PermissionList::USE_ASSISTANT->value, 'throttle:60,1,assistant'])->group(function () {
         Route::post('/media-files/{mediaFile}/alt', [AssistantController::class, 'alt'])

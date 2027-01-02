@@ -148,15 +148,13 @@ class Assistant
 
     private function count(string $task, string $model, Usage $usage): void
     {
-        [$inputPrice, $outputPrice] = AssistantSettings::MODELS[$model];
-
         AssistantRequest::create([
             'user_id' => Auth::id(),
             'task' => $task,
             'model' => $model,
             'input_tokens' => $usage->inputTokens,
             'output_tokens' => $usage->outputTokens,
-            'cost' => ($usage->inputTokens * $inputPrice + $usage->outputTokens * $outputPrice) / 1_000_000,
+            'cost' => AssistantSettings::cost($model, $usage->inputTokens, $usage->outputTokens),
         ]);
     }
 }

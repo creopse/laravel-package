@@ -25,6 +25,12 @@ class AssistantSettings
 
     public const MAX_LIMIT = 1000;
 
+    /** What an image usually takes, until the site has its own requests: tokens sent, then written */
+    private const USUAL_ALT = [1600, 350];
+
+    /** The requests an estimate is made from */
+    private const SAMPLE = 50;
+
     private const KEY = self::PREFIX.'apiKey';
 
     private const MODEL = self::PREFIX.'model';
@@ -82,6 +88,31 @@ class AssistantSettings
             'monthly_limit' => self::limit(),
             'spent' => self::spent(),
         ];
+    }
+
+    /**
+     * About what the alternative text of an image costs, from the last ones with
+     * this model, and what is left for the month. In dollars.
+     *
+     * @return array{per_image: float, remaining: float}
+     */
+    public static function altEstimate(): array
+    {
+        $model = self::model();
+        $average = AssistantRequest::where(['task' => 'alt', 'model' => $model])->latest('id')->limit(self::SAMPLE)->pluck('cost')->avg();
+        [$input, $output] = self::USUAL_ALT;
+
+        return [
+            'per_image' => round((float) ($average ?? self::cost($model, $input, $output)), 6),
+            'remaining' => max(0, round(self::limit() - self::spent(), 4)),
+        ];
+    }
+
+    public static function cost(string $model, int $inputTokens, int $outputTokens): float
+    {
+        [$inputPrice, $outputPrice] = self::MODELS[$model];
+
+        return ($inputTokens * $inputPrice + $outputTokens * $outputPrice) / 1_000_000;
     }
 
     public static function saveKey(?string $key): void

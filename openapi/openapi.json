@@ -1039,6 +1039,65 @@
     }
    }
   },
+  "/assistant/alt-estimate": {
+   "get": {
+    "operationId": "getAssistantAltEstimate",
+    "tags": [
+     "Tools"
+    ],
+    "summary": "About what the alternative text of an image costs",
+    "description": "The average of the last ones with the model of the settings, or a usual price before the first.\n\nPermission: `use-assistant`.",
+    "x-permissions": [
+     "use-assistant"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "object",
+           "properties": {
+            "perImage": {
+             "type": "number",
+             "description": "In dollars"
+            },
+            "remaining": {
+             "type": "number",
+             "description": "Before the monthly limit, in dollars"
+            }
+           },
+           "required": [
+            "perImage",
+            "remaining"
+           ]
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/401"
+     },
+     "403": {
+      "$ref": "#/components/responses/403"
+     },
+     "429": {
+      "$ref": "#/components/responses/429"
+     }
+    }
+   }
+  },
   "/assistant/media-files/{mediaFile}/alt": {
    "post": {
     "operationId": "postAssistantMediaFilesByMediaFileAlt",

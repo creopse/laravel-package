@@ -192,6 +192,27 @@ it('stops at the limit of the month', function () {
     $this->postJson("/api/assistant/media-files/{$image->id}/alt")->assertStatus(503)->assertJsonPath('errorCode', 'assistant/limit_reached');
 });
 
+it('estimates the price of an image from the last ones', function () {
+    signInToAssistant(PermissionList::USE_ASSISTANT);
+    $estimate = fn () => $this->getJson('/api/assistant/alt-estimate')->assertOk()->json('data');
+    $spend = fn (string $task, string $model, float $cost) => AssistantRequest::create(['task' => $task, 'model' => $model, 'input_tokens' => 1, 'output_tokens' => 1, 'cost' => $cost]);
+
+    // 1600 tokens at $4 and 350 at $20, by million
+    expect($estimate())->toEqual(['perImage' => 0.0134, 'remaining' => 10]);
+
+    $spend('alt', 'claude-opus-5-6', 0.01);
+    $spend('alt', 'claude-opus-5-6', 0.02);
+    $spend('alt', 'claude-haiku-5-5', 0.5);
+    $spend('seo', 'claude-opus-5-6', 0.5);
+    expect($estimate())->toEqual(['perImage' => 0.015, 'remaining' => 8.97]);
+
+    $spend('seo', 'claude-opus-5-6', 20);
+    expect($estimate()['remaining'])->toEqual(0);
+
+    signInToAssistant(PermissionList::UPLOAD_MEDIA);
+    $this->getJson('/api/assistant/alt-estimate')->assertForbidden();
+});
+
 it('tells why it gave no text', function (Closure $answer, int $status, string $code, int $paid) {
     signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::UPLOAD_MEDIA);
     $image = anImage();

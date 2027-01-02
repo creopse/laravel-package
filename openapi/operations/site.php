@@ -194,6 +194,11 @@ return [
             'returns' => '@AssistantSettings',
             'errors' => [503 => 'The key could not be used: `assistant/key_refused`, `assistant/busy`, `assistant/unreachable` or `assistant/failed`'],
         ],
+        'GET /assistant/alt-estimate' => [
+            'About what the alternative text of an image costs',
+            'The average of the last ones with the model of the settings, or a usual price before the first.',
+            'returns' => ['perImage' => 'number # In dollars', 'remaining' => 'number # Before the monthly limit, in dollars'],
+        ],
         'POST /assistant/media-files/{mediaFile}/alt' => [
             'Propose the alternative text of an image',
             'Nothing is saved: send the text that suits you with `PUT /media-files/{mediaFile}`. Each request is paid by the site.',

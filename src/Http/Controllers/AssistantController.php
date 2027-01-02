@@ -52,6 +52,14 @@ class AssistantController extends Controller
         return $this->sendResponse(AssistantSettings::current(), ResponseStatusCode::OK, 'Assistant settings saved');
     }
 
+    /**
+     * To know the price before asking for many images
+     */
+    public function altEstimate(): JsonResponse
+    {
+        return $this->sendResponse(AssistantSettings::altEstimate());
+    }
+
     public function alt(MediaFile $mediaFile, Suggestions $suggestions): JsonResponse
     {
         try {
