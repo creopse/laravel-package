@@ -4,7 +4,10 @@ namespace Creopse\Creopse\Tests;
 
 use Creopse\Creopse\CreopseServiceProvider;
 use Creopse\Creopse\Models\User;
+use Creopse\Creopse\Tests\Support\OpenApi\ResponseCheck;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
@@ -106,6 +109,11 @@ abstract class TestCase extends Orchestra
         }
 
         parent::setUp();
+
+        // Each answer of the API must match openapi/openapi.json
+        if (! getenv('UPDATE_OPENAPI')) {
+            Event::listen(RequestHandled::class, [ResponseCheck::class, 'handle']);
+        }
 
         $this->withSession([])->withHeader('Origin', 'http://localhost');
     }

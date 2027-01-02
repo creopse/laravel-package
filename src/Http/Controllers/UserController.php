@@ -537,10 +537,10 @@ class UserController extends Controller
                 return $unauthorized;
             }
 
-            return $this->sendResponse($user->place());
+            return $this->sendResponse($user->place);
         }
 
-        return $this->sendResponse(Auth::user()->place());
+        return $this->sendResponse(Auth::user()->place);
     }
 
     /**
@@ -553,10 +553,10 @@ class UserController extends Controller
                 return $unauthorized;
             }
 
-            return $this->sendResponse($user->devices());
+            return $this->sendResponse($user->devices);
         }
 
-        return $this->sendResponse(Auth::user()->devices());
+        return $this->sendResponse(Auth::user()->devices);
     }
 
     /**
@@ -569,10 +569,10 @@ class UserController extends Controller
                 return $unauthorized;
             }
 
-            return $this->sendResponse($user->sessions());
+            return $this->sendResponse($user->sessions);
         }
 
-        return $this->sendResponse(Auth::user()->sessions());
+        return $this->sendResponse(Auth::user()->sessions);
     }
 
     /**

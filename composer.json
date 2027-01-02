@@ -40,7 +40,11 @@
         "test": "pest",
         "format": "pint",
         "format:test": "pint --test",
-        "analyse": "phpstan analyse"
+        "analyse": "phpstan analyse",
+        "openapi": [
+            "@putenv UPDATE_OPENAPI=1",
+            "pest tests/Feature/OpenApiTest.php"
+        ]
     },
     "require": {
         "php": "^8.2 || ^8.3 || ^8.4 || ^8.5",

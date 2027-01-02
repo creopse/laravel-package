@@ -21,6 +21,7 @@
 - **Authenticator app.** An account can ask for a code from an app (Google Authenticator, 1Password...) at each sign-in, in place of the code by e-mail, even when the latter is off. Each person turns it on in their account information and keeps 8 recovery codes. `creopse:remove-authenticator` helps someone who lost both. The answer `auth/code_required` has a new `method`, `app` or `email`. This adds the `user_authenticators` table.
 - **A page can be hidden from the search engines**, in its **Search engines** settings. Visitors still open it, but the site answers with `X-Robots-Tag: noindex` and leaves it out of the sitemap. Hiding the page that shows articles or content items hides them all. The templates have nothing to change.
 - **The images without an alternative text** can be listed alone in the media library.
+- **An OpenAPI description of the API**, in `openapi/openapi.json`: the addresses, what they take, what they answer, their errors and the permissions they need. Import it in Postman, Insomnia or Bruno, or make a typed client from it. The tests compare it with each answer of the API.
 
 ### Fixed
 
@@ -28,6 +29,9 @@
 - **The admins are notified of the forms.** The listener that does it was registered nowhere, so nobody knew that a message had arrived. They get a notification in the panel, and an e-mail when they have turned it on in their preferences. Nothing to do in the files of the site.
 - **Replacing a file of the media library no longer breaks the contents that show it.** The new file had another address and the old one was deleted, so an image cropped in the library disappeared from the site. The contents, their drafts and their history now follow the new file, which stays in the folder of the old one.
 - **An image of the media library can be edited again.** The server refused to give the file to the editor, and the button did nothing.
+- **A newsletter campaign keeps a proper list of recipients.** Since version 0.3, a campaign saved from the panel held its list twice, and the panel could not read it again. The campaigns already saved are read correctly too.
+- **`/api/user/devices`, `/api/user/sessions` and `/api/user/place` give their content.** They always answered with an empty list.
+- **`/api/news-articles/categories`, `/api/news-categories/articles`, `/api/news-tags/articles` and `/api/video-categories/items` answer.** They were taken for the address of a single content, and not found.
 
 ## 0.6.3
 

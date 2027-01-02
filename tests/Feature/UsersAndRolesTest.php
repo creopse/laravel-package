@@ -135,7 +135,7 @@ it('counts the users of each role, without the deleted ones', function () {
 
 it('searches the texts of the videos', function () {
     foreach (['Éclairage du stade' => 'Stadium lights', 'Visite' => 'Tour'] as $fr => $en) {
-        VideoItem::create(['title' => json_encode(['fr' => $fr, 'en' => $en]), 'path' => 'x', 'source' => 1, 'is_visible' => true]);
+        VideoItem::create(['title' => json_encode(['fr' => $fr, 'en' => $en]), 'path' => 'x', 'source' => 'youtube', 'is_visible' => true]);
     }
     $total = fn (string $query) => $this->getJson('/api/video-items?pageSize=5&query='.urlencode($query))->assertOk()->json('data.meta.total');
 

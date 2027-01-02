@@ -48,6 +48,7 @@ Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_CONTENT-
 Route::apiResource('video-items', VideoItemController::class)->only(['index', 'show']);
 
 // Categories
-Route::apiResource('video-categories', VideoCategoryController::class)->only(['index', 'show']);
 Route::get('video-categories/items', [VideoCategoryController::class, 'indexWithItems'])->name('video-categories.items.index');
 Route::get('video-categories/items/{videoCategory?}', [VideoCategoryController::class, 'showWithItems'])->name('video-category.items.index');
+// Last, or it would answer to the addresses above
+Route::apiResource('video-categories', VideoCategoryController::class)->only(['index', 'show']);
