@@ -10,6 +10,7 @@ use Creopse\Creopse\Models\Page;
 use Creopse\Creopse\Services\Assistant\Assistant;
 use Creopse\Creopse\Services\Assistant\AssistantSettings;
 use Creopse\Creopse\Services\Assistant\Suggestions;
+use Creopse\Creopse\Services\Assistant\Writing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -73,6 +74,27 @@ class AssistantController extends Controller
     {
         try {
             return $this->sendResponse($suggestions->seo($page));
+        } catch (AssistantException $e) {
+            return $this->refuse($e);
+        }
+    }
+
+    public function write(Request $request, Writing $writing): JsonResponse
+    {
+        $data = $request->validate([
+            'text' => ['required', 'string', 'max:'.Writing::MAX_LENGTH],
+            'action' => ['required', Rule::in(array_keys(Writing::ACTIONS))],
+            'html' => ['boolean'],
+            'previous' => ['nullable', 'string', 'max:'.Writing::MAX_LENGTH * 2],
+        ]);
+
+        try {
+            return $this->sendResponse(['text' => $writing->rework(
+                $data['text'],
+                $data['action'],
+                (bool) ($data['html'] ?? false),
+                $data['previous'] ?? null,
+            )]);
         } catch (AssistantException $e) {
             return $this->refuse($e);
         }

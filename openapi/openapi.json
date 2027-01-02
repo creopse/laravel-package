@@ -1411,6 +1411,121 @@
     }
    }
   },
+  "/assistant/write": {
+   "post": {
+    "operationId": "postAssistantWrite",
+    "tags": [
+     "Tools"
+    ],
+    "summary": "Propose another version of a text",
+    "description": "In the language of the text. Nothing is saved. Each request is paid by the site.\n\nPermission: `use-assistant`.",
+    "x-permissions": [
+     "use-assistant"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string",
+          "description": "10000 characters at most"
+         },
+         "action": {
+          "type": "string",
+          "enum": [
+           "correct",
+           "rephrase",
+           "shorten",
+           "simple",
+           "professional",
+           "warm"
+          ]
+         },
+         "html": {
+          "type": "boolean",
+          "description": "Whether the text is HTML: the version is too"
+         },
+         "previous": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "A version that did not suit, to get another one"
+         }
+        },
+        "required": [
+         "text",
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "object",
+           "properties": {
+            "text": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "text"
+           ]
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/401"
+     },
+     "403": {
+      "$ref": "#/components/responses/403"
+     },
+     "422": {
+      "description": "The data is not valid. `assistant/refused`: the assistant declined to write it",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/429"
+     },
+     "503": {
+      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/auth/apple": {
    "post": {
     "operationId": "postAuthApple",

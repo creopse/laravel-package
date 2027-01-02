@@ -58,7 +58,7 @@ class Assistant
      *
      * @throws AssistantException
      */
-    public function ask(string $task, string $instructions, array $content, array $schema): array
+    public function ask(string $task, string $instructions, array $content, array $schema, int $maxTokens = self::MAX_TOKENS): array
     {
         $key = AssistantSettings::key() ?? throw new AssistantException(ResponseErrorCode::ASSISTANT_NOT_CONFIGURED);
 
@@ -70,7 +70,7 @@ class Assistant
         $model = AssistantSettings::model();
 
         $message = $this->call(fn () => $this->client($key)->messages->create(
-            maxTokens: self::MAX_TOKENS,
+            maxTokens: $maxTokens,
             messages: [['role' => 'user', 'content' => $content]],
             model: $model,
             outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $schema]],

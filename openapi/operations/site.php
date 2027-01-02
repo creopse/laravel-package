@@ -211,6 +211,18 @@ return [
             'returns' => ['title' => '@AssistantTexts', 'description' => '@AssistantTexts'],
             'errors' => $assistantErrors('`assistant/no_text`: the page has no text'),
         ],
+        'POST /assistant/write' => [
+            'Propose another version of a text',
+            'In the language of the text. Nothing is saved. Each request is paid by the site.',
+            'body' => [
+                'text' => 'string # 10000 characters at most',
+                'action' => 'enum(correct|rephrase|shorten|simple|professional|warm)',
+                'html?' => 'bool # Whether the text is HTML: the version is too',
+                'previous?' => 'string? # A version that did not suit, to get another one',
+            ],
+            'returns' => ['text' => 'string'],
+            'errors' => $assistantErrors('The data is not valid'),
+        ],
         'POST /email' => [
             'Send an e-mail',
             'body' => [
