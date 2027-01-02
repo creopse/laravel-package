@@ -46,6 +46,18 @@ enum ResponseErrorCode: string
     case TRANSLATION_UNREACHABLE = 'translation/unreachable';
     case TRANSLATION_FAILED = 'translation/failed';
 
+    // Texts proposed by the assistant
+    case ASSISTANT_NOT_CONFIGURED = 'assistant/not_configured';
+    case ASSISTANT_KEY_REFUSED = 'assistant/key_refused';
+    case ASSISTANT_NO_CREDIT = 'assistant/no_credit';
+    case ASSISTANT_LIMIT_REACHED = 'assistant/limit_reached';
+    case ASSISTANT_BUSY = 'assistant/busy';
+    case ASSISTANT_UNREACHABLE = 'assistant/unreachable';
+    case ASSISTANT_FAILED = 'assistant/failed';
+    case ASSISTANT_REFUSED = 'assistant/refused';
+    case ASSISTANT_IMAGE_NOT_READ = 'assistant/image_not_read';
+    case ASSISTANT_NO_TEXT = 'assistant/no_text';
+
     // AUTH ERROR CODES
     case AUTH_LOGIN_FAILED = 'auth/login_failed';
     case AUTH_REGISTRATION_FAILED = 'auth/registration_failed';

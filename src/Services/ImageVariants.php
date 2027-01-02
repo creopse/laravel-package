@@ -160,6 +160,19 @@ class ImageVariants
     }
 
     /**
+     * An image in JPEG, no wider nor higher than a size. It is not kept.
+     *
+     * @throws Throwable
+     */
+    public function small(string $path, int $size): string
+    {
+        $file = $this->disk()->path($path);
+        $this->ensureMemory($file);
+
+        return (string) (new ImageManager(new Driver))->read($file)->scaleDown($size, $size)->toJpeg(80);
+    }
+
+    /**
      * The copies an image must have, the widest first.
      *
      * @return array<int, array{path: string, width: int, webp: bool}>

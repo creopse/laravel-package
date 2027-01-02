@@ -49,6 +49,7 @@ enum PermissionList: string
     case MANAGE_CONTENT = 'manage-content';
     case USE_VISUAL_EDITOR = 'use-visual-editor';
     case MANAGE_FORM_MESSAGES = 'manage-form-messages';
+    case USE_ASSISTANT = 'use-assistant';
 
     /**
      * Get the human-readable label for the permission
@@ -92,6 +93,7 @@ enum PermissionList: string
             self::MANAGE_CONTENT => '{"fr": "Gérer le contenu", "en": "Manage content"}',
             self::USE_VISUAL_EDITOR => '{"fr": "Utiliser l\'éditeur visuel", "en": "Use visual editor"}',
             self::MANAGE_FORM_MESSAGES => '{"fr": "Traiter les messages des formulaires", "en": "Handle the messages of the forms"}',
+            self::USE_ASSISTANT => '{"fr": "Utiliser l\'assistant IA", "en": "Use the AI assistant"}',
         };
     }
 
@@ -137,6 +139,7 @@ enum PermissionList: string
             self::MANAGE_CONTENT => '{"fr": "Gérer le contenu", "en": "Manage content"}',
             self::USE_VISUAL_EDITOR => '{"fr": "Utiliser l\'éditeur visuel", "en": "Use visual editor"}',
             self::MANAGE_FORM_MESSAGES => '{"fr": "Lire, exporter et supprimer ce que les visiteurs envoient avec les formulaires", "en": "Read, export and delete what the visitors send with the forms"}',
+            self::USE_ASSISTANT => '{"fr": "Demander des propositions de textes, payées par le site", "en": "Ask for suggested texts, paid by the site"}',
         };
     }
 
@@ -181,7 +184,8 @@ enum PermissionList: string
             self::VIEW_CONTENT,
             self::MANAGE_CONTENT,
             self::USE_VISUAL_EDITOR,
-            self::MANAGE_FORM_MESSAGES => 'content',
+            self::MANAGE_FORM_MESSAGES,
+            self::USE_ASSISTANT => 'content',
         };
     }
 
