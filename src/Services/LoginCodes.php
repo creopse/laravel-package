@@ -19,8 +19,9 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * The code sent by e-mail to the accounts that manage the site, when it is
- * asked for in the settings of the admin panel.
+ * The code that finishes a sign-in: the one of the authenticator app for the
+ * accounts that have one, or else a code sent by e-mail to the accounts that
+ * manage the site, when it is asked for in the settings of the admin panel.
  */
 class LoginCodes
 {
@@ -59,7 +60,37 @@ class LoginCodes
      */
     public static function requiredFor(User $user, Request $request): bool
     {
-        return self::enabled() && $user->hasAdminAccess() && ! self::isTrusted($user, $request);
+        return (Authenticators::of($user) || (self::enabled() && $user->hasAdminAccess()))
+            && ! self::isTrusted($user, $request);
+    }
+
+    /**
+     * Wait for the code of a sign-in, from the app of the account or by e-mail.
+     *
+     * @return array{token: string, method: string, email?: string}|ResponseErrorCode
+     */
+    public static function startLogin(User $user, Request $request, bool $remember): array|ResponseErrorCode
+    {
+        if (! Authenticators::of($user)) {
+            $sent = self::start($user, $request, remember: $remember);
+
+            return $sent instanceof ResponseErrorCode ? $sent : [...$sent, 'method' => 'email'];
+        }
+
+        $token = Str::random(64);
+
+        LoginCode::create([
+            'user_id' => $user->id,
+            'purpose' => LoginCode::PURPOSE_APP,
+            'token_hash' => hash('sha256', $token),
+            'code_hash' => '',
+            'guard' => $request->input('guard'),
+            'remember' => $remember,
+            'sent_at' => now(),
+            'expires_at' => now()->addMinutes(self::VALID_MINUTES),
+        ]);
+
+        return ['token' => $token, 'method' => 'app'];
     }
 
     /**
@@ -93,9 +124,9 @@ class LoginCodes
         return self::send($code, $code->user, $request);
     }
 
-    public static function find(string $token, string $purpose): ?LoginCode
+    public static function find(string $token, string ...$purposes): ?LoginCode
     {
-        return LoginCode::where('token_hash', hash('sha256', $token))->where('purpose', $purpose)->first();
+        return LoginCode::where('token_hash', hash('sha256', $token))->whereIn('purpose', $purposes)->first();
     }
 
     /**
@@ -112,6 +143,18 @@ class LoginCodes
 
         if (! $counted) {
             return ResponseErrorCode::AUTH_CODE_EXPIRED;
+        }
+
+        if ($code->purpose === LoginCode::PURPOSE_APP) {
+            $error = $code->user
+                ? Authenticators::check($code->user, $input, $request)
+                : ResponseErrorCode::AUTH_CODE_EXPIRED;
+
+            if ($error) {
+                return $error;
+            }
+
+            return LoginCode::whereKey($code->id)->delete() ? null : ResponseErrorCode::AUTH_CODE_EXPIRED;
         }
 
         $input = preg_replace('/\s+/', '', $input);

@@ -13,6 +13,21 @@ return [
     'email_verification' => 'Vérification d\'email',
     'email_verified_successfully' => 'Email vérifié avec succès',
     'email_verified_successfully_text' => 'Votre adresse email a été vérifiée avec succès. Vous pouvez maintenant accéder à toutes les fonctionnalités.',
+    'authenticator_added' => [
+        'subject' => 'Une application de codes protège votre compte :name',
+        'intro' => 'La connexion à votre compte sur :name demande maintenant un code de votre application, en plus du mot de passe.',
+        'warning' => 'Si ce n\'est pas vous, prévenez immédiatement l\'administrateur du site.',
+    ],
+    'authenticator_removed' => [
+        'subject' => 'L\'application de codes a été retirée de votre compte :name',
+        'intro' => 'La connexion à votre compte sur :name ne demande plus de code de votre application.',
+        'warning' => 'Si ce n\'est pas vous, changez votre mot de passe et prévenez l\'administrateur du site.',
+    ],
+    'authenticator_recovery_used' => [
+        'subject' => 'Un code de secours a servi pour votre compte :name',
+        'intro' => 'Quelqu\'un s\'est connecté à votre compte sur :name avec un code de secours. Codes restants : :left.',
+        'warning' => 'Si ce n\'est pas vous, changez votre mot de passe et vos codes de secours.',
+    ],
     'back_to_site' => 'Retour au site',
     'email_not_verified' => 'Email non vérifié',
     'email_not_verified_text' => 'Ce lien n\'est plus celui de votre adresse. Demandez-en un nouveau depuis votre compte.',

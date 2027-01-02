@@ -71,6 +71,7 @@ use Creopse\Creopse\Console\Commands\Plugins\PluginMakeRequest;
 use Creopse\Creopse\Console\Commands\Plugins\PluginMakeSeeder;
 use Creopse\Creopse\Console\Commands\Plugins\PluginUninstall;
 use Creopse\Creopse\Console\Commands\Plugins\PluginUpdate;
+use Creopse\Creopse\Console\Commands\RemoveAuthenticator;
 use Creopse\Creopse\Console\Commands\Restore;
 use Creopse\Creopse\Console\Commands\ScheduledCommand;
 use Creopse\Creopse\Console\Commands\SendNewsletter;
@@ -486,6 +487,7 @@ class CreopseServiceProvider extends ServiceProvider
                 Install::class,
                 Update::class,
                 AdminTwoFactor::class,
+                RemoveAuthenticator::class,
                 SendNewsletter::class,
                 SendWebhooks::class,
                 Backup::class,

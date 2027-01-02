@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A code sent by e-mail. Neither the code nor the token of the request it
+ * A code that is waited for: sent by e-mail, or given by an app. Neither the code nor the token of the request it
  * answers is stored, only their hashes.
  *
  * @property int $id
@@ -28,6 +28,9 @@ class LoginCode extends Model
     use Prunable;
 
     public const PURPOSE_LOGIN = 'login';
+
+    /** The code comes from the authenticator app: none is sent */
+    public const PURPOSE_APP = 'app';
 
     public const PURPOSE_ENABLE = 'enable';
 

@@ -2,6 +2,7 @@
 
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Http\Controllers\Auth\AccountController;
+use Creopse\Creopse\Http\Controllers\Auth\AuthenticatorController;
 use Creopse\Creopse\Http\Controllers\Auth\EmailChangeController;
 use Creopse\Creopse\Http\Controllers\Auth\EmailVerificationController;
 use Creopse\Creopse\Http\Controllers\Auth\LoginCodeController;
@@ -59,6 +60,15 @@ Route::prefix('/auth')->group(function () {
         Route::middleware('throttle:10,1,passkey-add')->group(function () {
             Route::post('/passkeys/options', [PasskeyController::class, 'options'])->name('passkeys.options');
             Route::post('/passkeys', [PasskeyController::class, 'store'])->name('passkeys.store');
+        });
+
+        Route::get('/authenticator', [AuthenticatorController::class, 'show'])->name('authenticator.show');
+
+        Route::middleware('throttle:10,1,authenticator')->group(function () {
+            Route::post('/authenticator/start', [AuthenticatorController::class, 'start'])->name('authenticator.start');
+            Route::post('/authenticator', [AuthenticatorController::class, 'store'])->name('authenticator.store');
+            Route::post('/authenticator/recovery-codes', [AuthenticatorController::class, 'renewCodes'])->name('authenticator.recovery-codes');
+            Route::post('/authenticator/remove', [AuthenticatorController::class, 'destroy'])->name('authenticator.destroy');
         });
 
         Route::get('/trusted-devices', [TwoFactorController::class, 'devices'])->name('trusted-devices.index');
