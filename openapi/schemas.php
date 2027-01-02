@@ -469,9 +469,9 @@ return [
     ],
     'BackupSettings' => ['frequency' => 'enum(off|daily|weekly|monthly)', 'keep' => 'int # How many backups to keep, 1 to 60', 'media' => 'bool'],
     'AssistantSettings' => [
-        'hasKey' => 'bool',
+        'hasKey' => 'bool # Of the provider of the model',
         'model' => 'string',
-        'models' => '[string] # Those that can be chosen',
+        'providers' => [['id' => 'enum(anthropic|openai)', 'hasKey' => 'bool', 'models' => '[string] # Those that can be chosen']],
         'monthlyLimit' => 'int # In dollars',
         'spent' => 'number # Since the first day of the month, in dollars',
     ],

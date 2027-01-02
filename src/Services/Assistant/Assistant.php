@@ -2,30 +2,24 @@
 
 namespace Creopse\Creopse\Services\Assistant;
 
-use Anthropic\Client;
-use Anthropic\Core\Exceptions\APIConnectionException;
-use Anthropic\Core\Exceptions\APIStatusException;
-use Anthropic\Core\Exceptions\AuthenticationException;
-use Anthropic\Core\Exceptions\PaymentRequiredException;
-use Anthropic\Core\Exceptions\PermissionDeniedException;
-use Anthropic\Core\Exceptions\RateLimitException;
-use Anthropic\Messages\Usage;
 use Creopse\Creopse\Enums\ResponseErrorCode;
 use Creopse\Creopse\Exceptions\AssistantException;
 use Creopse\Creopse\Models\AssistantRequest;
-use GuzzleHttp\Client as HttpClient;
+use Creopse\Creopse\Services\Assistant\Providers\Answer;
+use Creopse\Creopse\Services\Assistant\Providers\Anthropic;
+use Creopse\Creopse\Services\Assistant\Providers\OpenAI;
+use Creopse\Creopse\Services\Assistant\Providers\Provider;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Asks Claude for a text, with the key of the site and within its monthly
- * limit. It only proposes: what it writes is saved by a person.
+ * Asks for a text to the model chosen in the settings, with the key of the site
+ * and within its monthly limit. It only proposes: what it writes is saved by a
+ * person.
  */
 class Assistant
 {
-    private const TIMEOUT = 60;
-
-    // Its reasoning is counted in it
+    // The reasoning of the model is counted in it
     private const MAX_TOKENS = 8000;
 
     /** @var callable|null */
@@ -46,7 +40,7 @@ class Assistant
      */
     public function check(string $key, string $model): void
     {
-        $this->call(fn () => $this->client($key)->models->retrieve($model));
+        $this->provider($model)->check($key, $model);
     }
 
     /**
@@ -68,93 +62,43 @@ class Assistant
         }
 
         $model = AssistantSettings::model();
-
-        $message = $this->call(fn () => $this->client($key)->messages->create(
-            maxTokens: $maxTokens,
-            messages: [['role' => 'user', 'content' => $content]],
-            model: $model,
-            outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $schema]],
-            system: $instructions,
-        ));
+        $answer = $this->provider($model)->ask($key, $model, $instructions, $content, $schema, $maxTokens);
 
         // Paid, whatever it answered
-        $this->count($task, $model, $message->usage);
+        $this->count($task, $model, $answer);
 
-        if ($message->stopReason === 'refusal') {
+        if ($answer->isRefused) {
             throw new AssistantException(ResponseErrorCode::ASSISTANT_REFUSED);
         }
 
-        $text = '';
+        $data = json_decode($answer->text, true);
 
-        foreach ($message->content as $block) {
-            if ($block->type === 'text') {
-                $text .= $block->text;
-            }
-        }
-
-        $answer = json_decode($text, true);
-
-        if ($message->stopReason !== 'end_turn' || ! is_array($answer)) {
-            Log::warning("The assistant gave no usable answer ({$task}): {$message->stopReason}");
+        if ($answer->cutBy !== null || ! is_array($data)) {
+            Log::warning("The assistant gave no usable answer ({$task}, {$model}): ".($answer->cutBy ?? 'not the shape asked for'));
 
             throw new AssistantException(ResponseErrorCode::ASSISTANT_FAILED);
         }
 
-        return $answer;
+        return $data;
     }
 
-    private function client(string $key): Client
+    private function provider(string $model): Provider
     {
-        return new Client(apiKey: $key, requestOptions: [
-            'transporter' => new HttpClient(['timeout' => self::TIMEOUT, 'connect_timeout' => 5, ...($this->handler ? ['handler' => $this->handler] : [])]),
-            'maxRetries' => $this->handler ? 0 : 1,
-        ]);
+        return match (AssistantSettings::providerOf($model)) {
+            AssistantSettings::OPENAI => new OpenAI($this->handler),
+            default => new Anthropic($this->handler),
+        };
     }
 
-    /**
-     * @template T
-     *
-     * @param  callable(): T  $send
-     * @return T
-     *
-     * @throws AssistantException
-     */
-    private function call(callable $send): mixed
-    {
-        try {
-            return $send();
-        } catch (AuthenticationException|PermissionDeniedException $e) {
-            throw new AssistantException(ResponseErrorCode::ASSISTANT_KEY_REFUSED, $e);
-        } catch (PaymentRequiredException $e) {
-            throw new AssistantException(ResponseErrorCode::ASSISTANT_NO_CREDIT, $e);
-        } catch (RateLimitException $e) {
-            throw new AssistantException(ResponseErrorCode::ASSISTANT_BUSY, $e);
-        } catch (APIStatusException $e) {
-            // An account without credits is also told by a 400
-            if (str_contains($e->getMessage(), 'credit balance')) {
-                throw new AssistantException(ResponseErrorCode::ASSISTANT_NO_CREDIT, $e);
-            }
-
-            Log::error('The assistant could not answer: '.$e->getMessage());
-
-            throw new AssistantException(
-                $e->status >= 500 ? ResponseErrorCode::ASSISTANT_BUSY : ResponseErrorCode::ASSISTANT_FAILED,
-                $e
-            );
-        } catch (APIConnectionException $e) {
-            throw new AssistantException(ResponseErrorCode::ASSISTANT_UNREACHABLE, $e);
-        }
-    }
-
-    private function count(string $task, string $model, Usage $usage): void
+    private function count(string $task, string $model, Answer $answer): void
     {
         AssistantRequest::create([
             'user_id' => Auth::id(),
             'task' => $task,
             'model' => $model,
-            'input_tokens' => $usage->inputTokens,
-            'output_tokens' => $usage->outputTokens,
-            'cost' => AssistantSettings::cost($model, $usage->inputTokens, $usage->outputTokens),
+            'input_tokens' => $answer->inputTokens,
+            'output_tokens' => $answer->outputTokens,
+            'cost' => AssistantSettings::cost($model, $answer->inputTokens, $answer->outputTokens),
         ]);
     }
 }

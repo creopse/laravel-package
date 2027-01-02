@@ -1172,7 +1172,7 @@
       "$ref": "#/components/responses/429"
      },
      "503": {
-      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/model_refused` (the key does not give access to the model), `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
       "content": {
        "application/json": {
         "schema": {
@@ -1263,7 +1263,7 @@
       "$ref": "#/components/responses/429"
      },
      "503": {
-      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/model_refused` (the key does not give access to the model), `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
       "content": {
        "application/json": {
         "schema": {
@@ -1341,15 +1341,27 @@
            "string",
            "null"
           ],
-          "description": "Key of the Claude API. Missing, the one already there stays; empty, it is removed"
+          "description": "Key of the provider. Missing, the one already there stays; empty, it is removed"
+         },
+         "provider": {
+          "type": "string",
+          "enum": [
+           "anthropic",
+           "openai"
+          ],
+          "description": "That of the key. Missing, that of the model"
          },
          "model": {
           "type": "string",
           "enum": [
            "claude-opus-5-6",
            "claude-sonnet-5-6",
-           "claude-haiku-5-5"
-          ]
+           "claude-haiku-5-5",
+           "gpt-6.2-sol",
+           "gpt-6.3-astra",
+           "gpt-6-luna"
+          ],
+          "description": "It tells which provider is used"
          },
          "monthlyLimit": {
           "type": "integer",
@@ -1399,7 +1411,7 @@
       "$ref": "#/components/responses/429"
      },
      "503": {
-      "description": "The key could not be used: `assistant/key_refused`, `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "description": "The key could not be used: `assistant/key_refused`, `assistant/model_refused`, `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
       "content": {
        "application/json": {
         "schema": {
@@ -1514,7 +1526,7 @@
       "$ref": "#/components/responses/429"
      },
      "503": {
-      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
+      "description": "`assistant/not_configured`, `assistant/key_refused`, `assistant/model_refused` (the key does not give access to the model), `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`",
       "content": {
        "application/json": {
         "schema": {
@@ -28138,6 +28150,7 @@
      "translation/failed",
      "assistant/not_configured",
      "assistant/key_refused",
+     "assistant/model_refused",
      "assistant/no_credit",
      "assistant/limit_reached",
      "assistant/busy",
@@ -31914,17 +31927,41 @@
     "type": "object",
     "properties": {
      "hasKey": {
-      "type": "boolean"
+      "type": "boolean",
+      "description": "Of the provider of the model"
      },
      "model": {
       "type": "string"
      },
-     "models": {
+     "providers": {
       "type": "array",
       "items": {
-       "type": "string"
-      },
-      "description": "Those that can be chosen"
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "enum": [
+          "anthropic",
+          "openai"
+         ]
+        },
+        "hasKey": {
+         "type": "boolean"
+        },
+        "models": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Those that can be chosen"
+        }
+       },
+       "required": [
+        "id",
+        "hasKey",
+        "models"
+       ]
+      }
      },
      "monthlyLimit": {
       "type": "integer",
@@ -31938,7 +31975,7 @@
     "required": [
      "hasKey",
      "model",
-     "models",
+     "providers",
      "monthlyLimit",
      "spent"
     ]
