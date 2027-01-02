@@ -853,6 +853,8 @@
          "object",
          "array"
         ],
+        "additionalProperties": true,
+        "items": {},
         "description": "Values by key"
        }
       }
@@ -952,6 +954,8 @@
          "object",
          "array"
         ],
+        "additionalProperties": true,
+        "items": {},
         "description": "Values by key"
        }
       }
@@ -3206,7 +3210,9 @@
            "type": [
             "object",
             "array"
-           ]
+           ],
+           "additionalProperties": true,
+           "items": {}
           },
           "message": {
            "type": "string"
@@ -8981,6 +8987,8 @@
            "object",
            "array"
           ],
+          "additionalProperties": true,
+          "items": {},
           "description": "`submitLabel`, `successMessage`, `recipients`"
          },
          "name": {
@@ -9126,6 +9134,8 @@
            "object",
            "array"
           ],
+          "additionalProperties": true,
+          "items": {},
           "description": "`submitLabel`, `successMessage`, `recipients`"
          },
          "name": {
@@ -10340,7 +10350,9 @@
           "type": [
            "object",
            "array"
-          ]
+          ],
+          "additionalProperties": true,
+          "items": {}
          }
         },
         "required": [
@@ -10601,7 +10613,9 @@
           "type": [
            "object",
            "array"
-          ]
+          ],
+          "additionalProperties": true,
+          "items": {}
          }
         },
         "required": [
@@ -11005,7 +11019,9 @@
               "type": [
                "object",
                "array"
-              ]
+              ],
+              "additionalProperties": true,
+              "items": {}
              }
             },
             "total": {
@@ -18823,21 +18839,27 @@
               "object",
               "array",
               "null"
-             ]
+             ],
+             "additionalProperties": true,
+             "items": {}
             },
             "drafts": {
              "type": [
               "object",
               "array",
               "null"
-             ]
+             ],
+             "additionalProperties": true,
+             "items": {}
             },
             "comments": {
              "type": [
               "object",
               "array",
               "null"
-             ]
+             ],
+             "additionalProperties": true,
+             "items": {}
             }
            },
            "required": [
@@ -21385,6 +21407,8 @@
             "object",
             "array"
            ],
+           "additionalProperties": true,
+           "items": {},
            "description": "Lists by kind: `pages`, `articles`, `contentModels`, `items`, `menus`, `media`, `users`, `plugins`"
           },
           "message": {
@@ -22485,6 +22509,8 @@
            "object",
            "array"
           ],
+          "additionalProperties": true,
+          "items": {},
           "description": "The answers, by `key` of field"
          },
          "locale": {
@@ -22759,7 +22785,9 @@
            "type": [
             "object",
             "array"
-           ]
+           ],
+           "additionalProperties": true,
+           "items": {}
           },
           "message": {
            "type": "string"
@@ -26769,6 +26797,8 @@
          "object",
          "array"
         ],
+        "additionalProperties": true,
+        "items": {},
         "description": "Values by key, such as `youtubeApiKey` and `youtubeChannelId`"
        }
       }
@@ -27722,6 +27752,8 @@
        "object",
        "array"
       ],
+      "additionalProperties": true,
+      "items": {},
       "description": "The errors by field, for some of the operations"
      }
     }
@@ -28132,7 +28164,9 @@
          "type": [
           "object",
           "array"
-         ]
+         ],
+         "additionalProperties": true,
+         "items": {}
         }
        },
        "required": [
@@ -29972,6 +30006,8 @@
        "object",
        "array"
       ],
+      "additionalProperties": true,
+      "items": {},
       "description": "`submitLabel` and `successMessage`, when they are set"
      }
     },
@@ -30015,7 +30051,9 @@
       "type": [
        "object",
        "array"
-      ]
+      ],
+      "additionalProperties": true,
+      "items": {}
      },
      "isActive": {
       "type": "boolean"
@@ -30956,7 +30994,9 @@
       "type": [
        "object",
        "array"
-      ]
+      ],
+      "additionalProperties": true,
+      "items": {}
      }
     },
     "required": [
@@ -31040,7 +31080,9 @@
       "type": [
        "object",
        "array"
-      ]
+      ],
+      "additionalProperties": true,
+      "items": {}
      },
      "readAt": {
       "type": [

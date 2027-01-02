@@ -19,7 +19,7 @@ class Notation
         'date-time-text' => ['type' => 'string', 'description' => '`YYYY-MM-DD HH:MM:SS`'],
         'text' => ['$ref' => '#/components/schemas/Text'],
         'file' => ['type' => 'string', 'format' => 'binary'],
-        'json' => ['type' => ['object', 'array']],
+        'json' => ['type' => ['object', 'array'], 'additionalProperties' => true, 'items' => []],
         'any' => [],
     ];
 

@@ -170,7 +170,7 @@ class Document
                             'message' => ['type' => 'string', 'description' => 'For the developers, in English. Do not show it'],
                             'errorCode' => ['$ref' => '#/components/schemas/ErrorCode'],
                             'data' => ['description' => 'The errors by field when `errorCode` is `form/invalid_data`'],
-                            'errors' => ['type' => ['object', 'array'], 'description' => 'The errors by field, for some of the operations'],
+                            'errors' => [...Notation::schema('json'), 'description' => 'The errors by field, for some of the operations'],
                         ],
                     ],
                     'ErrorCode' => ['type' => 'string', 'enum' => array_column(ResponseErrorCode::cases(), 'value')],
