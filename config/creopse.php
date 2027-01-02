@@ -120,6 +120,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Passkeys
+    |--------------------------------------------------------------------------
+    |
+    | The domain the passkeys are made for. By default, the one of the page:
+    | a passkey made on www.example.com does not work on example.com. Set
+    | "example.com" here for both. Changing it makes the existing ones useless.
+    |
+    */
+    'passkeys' => [
+        'domain' => env('CREOPSE_PASSKEYS_DOMAIN'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Webhooks
     |--------------------------------------------------------------------------
     |

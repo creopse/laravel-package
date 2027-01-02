@@ -25,9 +25,10 @@ trait CompletesLogin
     use DetectsMobileRequest;
 
     /**
-     * Sign the user in, or send them a code first if their account needs one.
+     * Sign the user in, or send them a code first if their account needs one
+     * and what they used does not count for two proofs.
      */
-    protected function loginOrAskCode(Request $request, User $user, bool $remember = false): JsonResponse
+    protected function loginOrAskCode(Request $request, User $user, bool $remember = false, bool $hasTwoFactors = false): JsonResponse
     {
         // Before any session is opened: the panel used to turn these accounts
         // away once they were signed in
@@ -37,7 +38,7 @@ trait CompletesLogin
             return $this->sendResponse(null, ResponseStatusCode::FORBIDDEN, 'Not an account of the admin panel', ResponseErrorCode::AUTH_NO_ADMIN_ACCESS);
         }
 
-        if (! LoginCodes::requiredFor($user, $request)) {
+        if ($hasTwoFactors || ! LoginCodes::requiredFor($user, $request)) {
             return $this->completeLogin($request, $user, $remember);
         }
 

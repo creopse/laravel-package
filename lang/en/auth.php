@@ -24,6 +24,11 @@ return [
         'warning' => 'If you are not trying to sign in, someone knows your password: change it, and do not give this code to anyone.',
     ],
     'new_password' => 'New password',
+    'passkey_added' => [
+        'subject' => 'A passkey was added to your :name account',
+        'intro' => 'The passkey ":passkey" can now sign in to your account on :name, without a password.',
+        'warning' => 'If this was not you, remove it in your account information and change your password.',
+    ],
     'password' => 'The password is incorrect.',
     'password_reset' => 'Password reset',
     'password_reset_done' => 'Your password has been changed. You can sign in.',

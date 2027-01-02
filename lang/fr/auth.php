@@ -24,6 +24,11 @@ return [
         'warning' => 'Si vous n\'essayez pas de vous connecter, quelqu\'un connaît votre mot de passe : changez-le, et ne donnez ce code à personne.',
     ],
     'new_password' => 'Nouveau mot de passe',
+    'passkey_added' => [
+        'subject' => 'Une clé d\'accès a été ajoutée à votre compte :name',
+        'intro' => 'La clé d\'accès « :passkey » permet maintenant de se connecter à votre compte sur :name, sans mot de passe.',
+        'warning' => 'Si ce n\'est pas vous, supprimez-la dans les informations de votre compte et changez votre mot de passe.',
+    ],
     'password' => 'Le mot de passe est incorrect',
     'password_reset' => 'Réinitialisation du mot de passe',
     'password_reset_done' => 'Votre mot de passe est modifié. Vous pouvez vous connecter.',
