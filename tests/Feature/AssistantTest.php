@@ -29,9 +29,9 @@ function signInToAssistant(PermissionList ...$permissions): User
 }
 
 /**
- * Claude, without the network.
+ * The provider, without the network.
  */
-function fakeClaude(Response|ConnectException ...$answers): MockHandler
+function fakeAssistant(Response|ConnectException ...$answers): MockHandler
 {
     $handler = new MockHandler($answers);
     app()->bind(Assistant::class, fn () => new Assistant($handler));
@@ -69,7 +69,7 @@ function claudeRefuses(int $status, string $type, string $message = 'No'): Respo
 /**
  * @return array<string, mixed>
  */
-function sentToClaude(MockHandler $claude): array
+function sentToAssistant(MockHandler $claude): array
 {
     return json_decode((string) $claude->getLastRequest()?->getBody(), true);
 }
@@ -82,17 +82,48 @@ function anImage(string $name = 'photo.png', int $width = 2000, int $height = 10
     return MediaFile::create(['name' => $name, 'path' => $path, 'size' => 10, 'type' => MediaFileType::IMAGE->value, 'mime_type' => 'image/png', 'extension' => 'png']);
 }
 
+function chooseOpenAI(): void
+{
+    AssistantSettings::saveKey('sk-openai', AssistantSettings::OPENAI);
+    AssistantSettings::saveChoices('gpt-6.2-sol', 10);
+}
+
+/**
+ * @param  array<string, mixed>|string  $answer
+ */
+function openAISays(array|string $answer, ?string $cutBy = null): Response
+{
+    $part = ($answer['type'] ?? '') === 'refusal' ? $answer : ['type' => 'output_text', 'text' => is_string($answer) ? $answer : json_encode($answer), 'annotations' => []];
+
+    return new Response(200, ['Content-Type' => 'application/json'], (string) json_encode([
+        'id' => 'resp_1',
+        'object' => 'response',
+        'status' => $cutBy ? 'incomplete' : 'completed',
+        'incomplete_details' => $cutBy ? ['reason' => $cutBy] : null,
+        'output' => [
+            ['type' => 'reasoning', 'id' => 'rs_1', 'summary' => []],
+            ['type' => 'message', 'id' => 'msg_1', 'role' => 'assistant', 'content' => [$part]],
+        ],
+        'usage' => ['input_tokens' => 1000, 'output_tokens' => 200, 'output_tokens_details' => ['reasoning_tokens' => 50], 'total_tokens' => 1200],
+    ]));
+}
+
+function openAIRefuses(int $status, ?string $code, string $type = 'error'): Response
+{
+    return new Response($status, ['Content-Type' => 'application/json'], (string) json_encode(['error' => ['message' => 'No', 'type' => $type, 'code' => $code]]));
+}
+
 beforeEach(fn () => AssistantSettings::saveKey('sk-test'));
 
 it('proposes the alternative text of an image, without saving it', function () {
     $user = signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::UPLOAD_MEDIA);
-    $claude = fakeClaude(claudeSays(['fr' => ' Un pont <b>rouge</b> ', 'en' => 'A red bridge']));
+    $claude = fakeAssistant(claudeSays(['fr' => ' Un pont <b>rouge</b> ', 'en' => 'A red bridge']));
     $image = anImage();
 
     $this->postJson("/api/assistant/media-files/{$image->id}/alt")->assertOk()
         ->assertJsonPath('data.alt', ['fr' => 'Un pont rouge', 'en' => 'A red bridge']);
 
-    $sent = sentToClaude($claude);
+    $sent = sentToAssistant($claude);
     $source = $sent['messages'][0]['content'][0]['source'];
 
     expect($image->refresh()->alt)->toBeNull()
@@ -113,7 +144,7 @@ it('proposes the alternative text of an image, without saving it', function () {
 
 it('refuses a file whose image cannot be read, without paying', function (string $name, MediaFileType $type) {
     signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::UPLOAD_MEDIA);
-    $claude = fakeClaude();
+    $claude = fakeAssistant();
     Storage::fake('public')->put("media/$name", '<svg xmlns="http://www.w3.org/2000/svg"/>');
     $file = MediaFile::create(['name' => $name, 'path' => "media/$name", 'size' => 10, 'type' => $type->value, 'mime_type' => 'x', 'extension' => 'x']);
 
@@ -126,7 +157,7 @@ it('refuses a file whose image cannot be read, without paying', function (string
 
 it('proposes the title and the description of a page from what it shows', function () {
     signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::MANAGE_CONTENT);
-    $claude = fakeClaude(claudeSays(['title' => ['fr' => 'Nos gâteaux', 'en' => 'Our cakes'], 'description' => ['fr' => 'Des gâteaux.', 'en' => 'Cakes.']]));
+    $claude = fakeAssistant(claudeSays(['title' => ['fr' => 'Nos gâteaux', 'en' => 'Our cakes'], 'description' => ['fr' => 'Des gâteaux.', 'en' => 'Cakes.']]));
 
     AppInformation::updateOrCreate(['key' => 'name'], ['value' => 'Chez Ama']);
     $page = Page::create(['name' => 'cakes', 'title' => '{"fr":"Nos gâteaux","en":"Our cakes"}']);
@@ -145,7 +176,7 @@ it('proposes the title and the description of a page from what it shows', functi
     $this->postJson("/api/assistant/pages/{$page->slug}/seo")->assertOk()
         ->assertJsonPath('data.title.fr', 'Nos gâteaux')->assertJsonPath('data.description.en', 'Cakes.');
 
-    $text = sentToClaude($claude)['messages'][0]['content'][0]['text'];
+    $text = sentToAssistant($claude)['messages'][0]['content'][0]['text'];
 
     expect($text)->toContain('Name of the site: Chez Ama')
         ->toContain("<page language=\"fr\">\nNos gâteaux\nLe texte partagé\nDes gâteaux faits à la main\nLivraison le samedi\n</page>")
@@ -156,7 +187,7 @@ it('proposes the title and the description of a page from what it shows', functi
 
 it('has nothing to propose for an empty page', function () {
     signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::MANAGE_CONTENT);
-    $claude = fakeClaude();
+    $claude = fakeAssistant();
     $page = Page::create(['name' => 'empty', 'title' => '{"fr":"","en":""}']);
 
     $this->postJson("/api/assistant/pages/{$page->slug}/seo")->assertStatus(422)->assertJsonPath('errorCode', 'assistant/no_text');
@@ -165,7 +196,7 @@ it('has nothing to propose for an empty page', function () {
 
 it('needs its own permission, and that of what the text is for', function (array $permissions) {
     signInToAssistant(...$permissions);
-    fakeClaude();
+    fakeAssistant();
     $image = anImage();
     $page = Page::create(['name' => 'home', 'title' => 'Home page']);
 
@@ -185,28 +216,28 @@ it('stops at the limit of the month', function () {
 
     $spend(5, now()->startOfMonth()->subDay());
     $spend(0.999, now());
-    fakeClaude(claudeSays(['fr' => 'Un', 'en' => 'A']));
+    fakeAssistant(claudeSays(['fr' => 'Un', 'en' => 'A']));
     $this->postJson("/api/assistant/media-files/{$image->id}/alt")->assertOk();
 
-    fakeClaude();
+    fakeAssistant();
     $this->postJson("/api/assistant/media-files/{$image->id}/alt")->assertStatus(503)->assertJsonPath('errorCode', 'assistant/limit_reached');
 });
 
 it('proposes another version of a text', function () {
     signInToAssistant(PermissionList::USE_ASSISTANT);
-    $claude = fakeClaude(claudeSays(['text' => "\n<p>Nous ouvrons <a data-k=\"0\">lundi</a>.</p>\n"]), claudeSays(['text' => 'Ouverture lundi']));
+    $claude = fakeAssistant(claudeSays(['text' => "\n<p>Nous ouvrons <a data-k=\"0\">lundi</a>.</p>\n"]), claudeSays(['text' => 'Ouverture lundi']));
 
     $this->postJson('/api/assistant/write', ['text' => '<p>Nous ouvron <a data-k="0">lundi</a>.</p>', 'action' => 'correct', 'html' => true])
         ->assertOk()->assertExactJson(['data' => ['text' => '<p>Nous ouvrons <a data-k="0">lundi</a>.</p>']]);
 
-    $sent = sentToClaude($claude);
+    $sent = sentToAssistant($claude);
     expect($sent['system'])->toContain('Correct the spelling')->toContain('The text is HTML')
         ->and($sent['messages'][0]['content'][0]['text'])->toBe("<text>\n<p>Nous ouvron <a data-k=\"0\">lundi</a>.</p>\n</text>");
 
     $this->postJson('/api/assistant/write', ['text' => 'Nous ouvrons lundi', 'action' => 'shorten', 'previous' => 'Lundi'])
         ->assertOk()->assertJsonPath('data.text', 'Ouverture lundi');
 
-    $sent = sentToClaude($claude);
+    $sent = sentToAssistant($claude);
     expect($sent['system'])->toContain('half the length')->not->toContain('HTML')
         ->and($sent['messages'][0]['content'][0]['text'])->toContain("<previous>\nLundi\n</previous>")
         ->and(AssistantRequest::pluck('task')->all())->toBe(['write', 'write']);
@@ -214,7 +245,7 @@ it('proposes another version of a text', function () {
 
 it('refuses a text that it cannot rework, without paying', function (array $data) {
     signInToAssistant(PermissionList::USE_ASSISTANT);
-    $claude = fakeClaude();
+    $claude = fakeAssistant();
 
     $this->postJson('/api/assistant/write', ['text' => 'Bonjour', 'action' => 'correct', ...$data])->assertStatus(422);
     expect($claude->getLastRequest())->toBeNull();
@@ -222,7 +253,7 @@ it('refuses a text that it cannot rework, without paying', function (array $data
 
 it('gives no empty version, nor one to an account of the site', function () {
     signInToAssistant(PermissionList::USE_ASSISTANT);
-    fakeClaude(claudeSays(['text' => ' ']));
+    fakeAssistant(claudeSays(['text' => ' ']));
     $this->postJson('/api/assistant/write', ['text' => 'Bonjour', 'action' => 'warm'])->assertStatus(503)->assertJsonPath('errorCode', 'assistant/failed');
 
     signInToAssistant(PermissionList::MANAGE_CONTENT);
@@ -253,13 +284,14 @@ it('estimates the price of an image from the last ones', function () {
 it('tells why it gave no text', function (Closure $answer, int $status, string $code, int $paid) {
     signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::UPLOAD_MEDIA);
     $image = anImage();
-    fakeClaude($answer());
+    fakeAssistant($answer());
 
     $this->postJson("/api/assistant/media-files/{$image->id}/alt")->assertStatus($status)->assertJsonPath('errorCode', "assistant/$code");
     expect(AssistantRequest::count())->toBe($paid);
 })->with([
     'a wrong key' => [fn () => claudeRefuses(401, 'authentication_error'), 503, 'key_refused', 0],
     'no credit' => [fn () => claudeRefuses(400, 'invalid_request_error', 'Your credit balance is too low'), 503, 'no_credit', 0],
+    'a model it cannot use' => [fn () => claudeRefuses(404, 'not_found_error'), 503, 'model_refused', 0],
     'no credit, by its code' => [fn () => claudeRefuses(402, 'billing_error'), 503, 'no_credit', 0],
     'too many requests' => [fn () => claudeRefuses(429, 'rate_limit_error'), 503, 'busy', 0],
     'overloaded' => [fn () => claudeRefuses(529, 'overloaded_error'), 503, 'busy', 0],
@@ -270,10 +302,80 @@ it('tells why it gave no text', function (Closure $answer, int $status, string $
     'another shape' => [fn () => claudeSays('Sorry', 'schema_enforcement_failed'), 503, 'failed', 1],
 ]);
 
+it('asks OpenAI when its model is chosen', function () {
+    signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::UPLOAD_MEDIA);
+    chooseOpenAI();
+    $openAI = fakeAssistant(openAISays(['fr' => 'Un pont rouge', 'en' => 'A red bridge']));
+
+    $this->postJson('/api/assistant/media-files/'.anImage()->id.'/alt')->assertOk()
+        ->assertJsonPath('data.alt', ['fr' => 'Un pont rouge', 'en' => 'A red bridge']);
+
+    $sent = sentToAssistant($openAI);
+    [$image, $text] = $sent['input'][0]['content'];
+
+    expect((string) $openAI->getLastRequest()->getUri())->toBe('https://api.openai.com/v1/responses')
+        ->and($openAI->getLastRequest()->getHeaderLine('Authorization'))->toBe('Bearer sk-openai')
+        ->and($sent)->toMatchArray(['model' => 'gpt-6.2-sol', 'store' => false, 'reasoning' => ['effort' => 'low']])
+        ->and($sent['instructions'])->not->toBeEmpty()
+        ->and($sent['text']['format'])->toMatchArray(['type' => 'json_schema', 'strict' => true])
+        ->and($sent['text']['format']['schema'])->toMatchArray(['required' => ['fr', 'en'], 'additionalProperties' => false])
+        ->and($text['type'])->toBe('input_text')
+        ->and($image['type'])->toBe('input_image')
+        ->and($image['image_url'])->toStartWith('data:image/jpeg;base64,/9j/')
+        // 1000 tokens at $2 and 200 at $10, by million
+        ->and(AssistantRequest::sole()->cost)->toBe(0.004);
+});
+
+it('tells why OpenAI gave no text', function (Closure $answer, int $status, string $code, int $paid) {
+    signInToAssistant(PermissionList::USE_ASSISTANT);
+    chooseOpenAI();
+    fakeAssistant($answer());
+
+    $this->postJson('/api/assistant/write', ['text' => 'Bonjour', 'action' => 'warm'])->assertStatus($status)->assertJsonPath('errorCode', "assistant/$code");
+    expect(AssistantRequest::count())->toBe($paid);
+})->with([
+    'a wrong key' => [fn () => openAIRefuses(401, null, 'invalid_request_error'), 503, 'key_refused', 0],
+    'a key without the right' => [fn () => openAIRefuses(403, null), 503, 'key_refused', 0],
+    'a model it cannot use' => [fn () => openAIRefuses(404, 'model_not_found'), 503, 'model_refused', 0],
+    'no credit' => [fn () => openAIRefuses(429, 'credit_balance_exhausted', 'insufficient_quota'), 503, 'no_credit', 0],
+    'a limit of the account' => [fn () => openAIRefuses(429, 'project_spend_limit_exceeded'), 503, 'no_credit', 0],
+    'too many requests' => [fn () => openAIRefuses(429, 'rate_limit_exceeded'), 503, 'busy', 0],
+    'overloaded' => [fn () => openAIRefuses(503, 'server_is_overloaded'), 503, 'busy', 0],
+    'not JSON' => [fn () => new Response(502, [], '<html>'), 503, 'busy', 0],
+    'a wrong request' => [fn () => openAIRefuses(400, 'unsupported_parameter'), 503, 'failed', 0],
+    'against its rules' => [fn () => openAIRefuses(400, 'invalid_prompt'), 422, 'refused', 0],
+    'no network' => [fn () => new ConnectException('Timed out', new Request('POST', '/')), 503, 'unreachable', 0],
+    'a refusal' => [fn () => openAISays(['type' => 'refusal', 'refusal' => 'No']), 422, 'refused', 1],
+    'a filter' => [fn () => openAISays('', 'content_filter'), 422, 'refused', 1],
+    'an answer cut short' => [fn () => openAISays('{"text": "Bon', 'max_output_tokens'), 503, 'failed', 1],
+]);
+
+it('keeps a key for each provider', function () {
+    signInToAssistant(PermissionList::MANAGE_APP_SETTINGS, PermissionList::USE_ASSISTANT);
+    $available = fn () => collect($this->getJson('/api/app-settings')->json('data'))->firstWhere('key', 'assistant.available')['value'];
+    $hasKeys = fn () => collect($this->getJson('/api/assistant/settings')->json('data.providers'))->pluck('hasKey', 'id')->all();
+    $choices = ['model' => 'gpt-6-luna', 'monthlyLimit' => 10];
+
+    $openAI = fakeAssistant(new Response(200, [], '{"id":"gpt-6-luna","object":"model"}'));
+    $answer = $this->putJson('/api/assistant/settings', ['apiKey' => 'sk-openai', ...$choices])->assertOk();
+
+    expect((string) $openAI->getLastRequest()->getUri())->toBe('https://api.openai.com/v1/models/gpt-6-luna')
+        ->and($answer->getContent())->not->toContain('sk-openai')
+        ->and([AssistantSettings::key(), AssistantSettings::key('anthropic')])->toBe(['sk-openai', 'sk-test'])
+        ->and($hasKeys())->toBe(['anthropic' => true, 'openai' => true]);
+
+    // That of another provider than the one in use
+    $this->putJson('/api/assistant/settings', ['apiKey' => null, 'provider' => 'anthropic', ...$choices])->assertOk();
+    expect($hasKeys())->toBe(['anthropic' => false, 'openai' => true])->and($available())->toBe('1');
+
+    $this->putJson('/api/assistant/settings', ['model' => 'claude-opus-5-6', 'monthlyLimit' => 10])->assertOk()->assertJsonPath('data.hasKey', false);
+    expect($available())->toBe('0');
+});
+
 it('is not available without a key', function () {
     signInToAssistant(PermissionList::USE_ASSISTANT, PermissionList::UPLOAD_MEDIA);
     AssistantSettings::saveKey(null);
-    fakeClaude();
+    fakeAssistant();
 
     $this->postJson('/api/assistant/media-files/'.anImage()->id.'/alt')->assertStatus(503)->assertJsonPath('errorCode', 'assistant/not_configured');
 });
@@ -282,11 +384,11 @@ it('checks a key before saving it, and never gives it back', function () {
     signInToAssistant(PermissionList::MANAGE_APP_SETTINGS);
     $choices = ['model' => 'claude-haiku-5-5', 'monthlyLimit' => 25];
 
-    fakeClaude(claudeRefuses(401, 'authentication_error'));
+    fakeAssistant(claudeRefuses(401, 'authentication_error'));
     $this->putJson('/api/assistant/settings', ['apiKey' => 'sk-wrong', ...$choices])->assertStatus(503)->assertJsonPath('errorCode', 'assistant/key_refused');
     expect(AssistantSettings::key())->toBe('sk-test')->and(AssistantSettings::limit())->toBe(10);
 
-    $claude = fakeClaude(new Response(200, ['Content-Type' => 'application/json'], '{"id":"claude-haiku-5-5","type":"model","display_name":"Claude Haiku 5.5","created_at":"2026-10-01T00:00:00Z"}'));
+    $claude = fakeAssistant(new Response(200, ['Content-Type' => 'application/json'], '{"id":"claude-haiku-5-5","type":"model","display_name":"Claude Haiku 5.5","created_at":"2026-10-01T00:00:00Z"}'));
     $answer = $this->putJson('/api/assistant/settings', ['apiKey' => 'sk-new', ...$choices])->assertOk();
 
     expect($claude->getLastRequest()->getUri()->getPath())->toBe('/v1/models/claude-haiku-5-5')
@@ -305,7 +407,7 @@ it('refuses wrong settings', function (array $wrong) {
     signInToAssistant(PermissionList::MANAGE_APP_SETTINGS);
 
     $this->putJson('/api/assistant/settings', ['model' => 'claude-opus-5-6', 'monthlyLimit' => 10, ...$wrong])->assertStatus(422);
-})->with([[['model' => 'gpt']], [['monthlyLimit' => 0]], [['monthlyLimit' => 5000]], [['apiKey' => "sk\nX-Other: 1"]]]);
+})->with([[['model' => 'gpt']], [['monthlyLimit' => 0]], [['monthlyLimit' => 5000]], [['provider' => 'other']], [['apiKey' => "sk\nX-Other: 1"]]]);
 
 it('keeps its settings out of those of the panel', function () {
     $user = signInToAssistant(PermissionList::MANAGE_APP_SETTINGS);

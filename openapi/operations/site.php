@@ -13,7 +13,7 @@ $pluginErrors = [422 => '`plugin/invalid`, `plugin/other`, `plugin/broken`, `plu
 
 $assistantErrors = fn (string $about) => [
     422 => $about.'. `assistant/refused`: the assistant declined to write it',
-    503 => '`assistant/not_configured`, `assistant/key_refused`, `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`',
+    503 => '`assistant/not_configured`, `assistant/key_refused`, `assistant/model_refused` (the key does not give access to the model), `assistant/no_credit`, `assistant/limit_reached` (the monthly limit of the settings), `assistant/busy`, `assistant/unreachable` or `assistant/failed`',
 ];
 
 return [
@@ -187,12 +187,13 @@ return [
             'Change the settings of the AI assistant',
             'A new key is tried before it is saved.',
             'body' => [
-                'apiKey?' => 'string? # Key of the Claude API. Missing, the one already there stays; empty, it is removed',
-                'model' => 'enum(claude-opus-5-6|claude-sonnet-5-6|claude-haiku-5-5)',
+                'apiKey?' => 'string? # Key of the provider. Missing, the one already there stays; empty, it is removed',
+                'provider?' => 'enum(anthropic|openai) # That of the key. Missing, that of the model',
+                'model' => 'enum(claude-opus-5-6|claude-sonnet-5-6|claude-haiku-5-5|gpt-6.2-sol|gpt-6.3-astra|gpt-6-luna) # It tells which provider is used',
                 'monthlyLimit' => 'int # In dollars, 1 to 1000',
             ],
             'returns' => '@AssistantSettings',
-            'errors' => [503 => 'The key could not be used: `assistant/key_refused`, `assistant/busy`, `assistant/unreachable` or `assistant/failed`'],
+            'errors' => [503 => 'The key could not be used: `assistant/key_refused`, `assistant/model_refused`, `assistant/busy`, `assistant/unreachable` or `assistant/failed`'],
         ],
         'GET /assistant/alt-estimate' => [
             'About what the alternative text of an image costs',

@@ -26,26 +26,31 @@ class AssistantController extends Controller
     }
 
     /**
-     * Without a key, the one already there stays. An empty one removes it.
+     * Without a key, the one already there stays. An empty one removes it. It is
+     * for the provider of the model, unless another one is named.
      */
     public function updateSettings(Request $request, Assistant $assistant): JsonResponse
     {
         $data = $request->validate([
             'api_key' => ['sometimes', 'nullable', 'string', 'max:500', 'regex:/^[\x21-\x7E]+$/'],
-            'model' => ['required', Rule::in(array_keys(AssistantSettings::MODELS))],
+            'model' => ['required', Rule::in(AssistantSettings::models())],
+            'provider' => ['sometimes', Rule::in(array_keys(AssistantSettings::MODELS))],
             'monthly_limit' => ['required', 'integer', 'between:1,'.AssistantSettings::MAX_LIMIT],
         ]);
 
+        $ofModel = AssistantSettings::providerOf($data['model']);
+        $provider = $data['provider'] ?? $ofModel;
+
         if (filled($data['api_key'] ?? null)) {
             try {
-                $assistant->check($data['api_key'], $data['model']);
+                $assistant->check($data['api_key'], $provider === $ofModel ? $data['model'] : array_key_first(AssistantSettings::MODELS[$provider]));
             } catch (AssistantException $e) {
                 return $this->refuse($e);
             }
         }
 
         if (array_key_exists('api_key', $data)) {
-            AssistantSettings::saveKey($data['api_key']);
+            AssistantSettings::saveKey($data['api_key'], $provider);
         }
 
         AssistantSettings::saveChoices($data['model'], (int) $data['monthly_limit']);

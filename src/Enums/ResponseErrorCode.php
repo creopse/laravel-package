@@ -49,6 +49,7 @@ enum ResponseErrorCode: string
     // Texts proposed by the assistant
     case ASSISTANT_NOT_CONFIGURED = 'assistant/not_configured';
     case ASSISTANT_KEY_REFUSED = 'assistant/key_refused';
+    case ASSISTANT_MODEL_REFUSED = 'assistant/model_refused';
     case ASSISTANT_NO_CREDIT = 'assistant/no_credit';
     case ASSISTANT_LIMIT_REACHED = 'assistant/limit_reached';
     case ASSISTANT_BUSY = 'assistant/busy';
