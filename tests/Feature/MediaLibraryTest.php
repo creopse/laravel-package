@@ -69,3 +69,18 @@ it('keeps the limits of an upload for those who can upload', function () {
 
     $this->getJson('/api/media-files/upload/limits')->assertForbidden();
 });
+
+it('lists the images without an alternative text, and nothing else', function () {
+    signInToMedia(PermissionList::VIEW_MEDIA);
+    $add = fn (string $name, int $type, ?string $alt = null) => libraryFile($name)->update(['type' => $type, 'alt' => $alt]);
+    $add('bare.png', 2);
+    $add('emptied.png', 2, '{"en":"","fr":" "}');
+    $add('told.png', 2, '{"en":"A loaf"}');
+    $add('terms.pdf', 1);
+
+    $names = fn (string $filter) => collect($this->getJson("/api/media-files?pageSize=10&{$filter}")->assertOk()->json('data.mediaFiles'))->pluck('name')->sort()->values()->all();
+
+    expect($names('withoutAlt=1'))->toBe(['bare.png', 'emptied.png'])
+        ->and($names('withoutAlt=1&query=bare'))->toBe(['bare.png'])
+        ->and($names('withoutAlt=0'))->toHaveCount(4);
+});

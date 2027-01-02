@@ -27,10 +27,11 @@ class PageRequest extends FormRequest
     public function rules(): array
     {
         $seo = [
-            'seo' => 'nullable|array:title,description,image',
+            'seo' => 'nullable|array:title,description,image,noindex',
             'seo.title' => 'nullable|string|max:2000',
             'seo.description' => 'nullable|string|max:5000',
             'seo.image' => 'nullable|string|max:2000',
+            'seo.noindex' => 'nullable|boolean',
         ];
 
         // A change only sends what it changes

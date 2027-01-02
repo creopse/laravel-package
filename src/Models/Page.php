@@ -14,7 +14,7 @@ use Spatie\Sluggable\HasSlug;
 use Spatie\Sluggable\SlugOptions;
 
 /**
- * @property array{title: string|null, description: string|null, image: string|null}|null $seo
+ * @property array{title: string|null, description: string|null, image: string|null, noindex?: true}|null $seo
  * @property PageSection $pivot Only when read through the other model
  */
 class Page extends Model
@@ -63,7 +63,7 @@ class Page extends Model
      * What the search engines and the social networks show of the page. A value
      * left empty is null, and so is the whole when nothing is set.
      *
-     * @return Attribute<array<string, string|null>|null, array<string, string|null>|null>
+     * @return Attribute<array<string, string|true|null>|null, array<string, mixed>|null>
      */
     protected function seo(): Attribute
     {
@@ -80,9 +80,22 @@ class Page extends Model
                     $seo[$key] = $text === '' || (is_array($texts) && ! array_filter($texts, filled(...))) ? null : $text;
                 }
 
+                // Only kept when it is asked for
+                if (filter_var($value['noindex'] ?? false, FILTER_VALIDATE_BOOL)) {
+                    $seo['noindex'] = true;
+                }
+
                 return ['seo' => array_filter($seo) ? json_encode($seo) : null];
             },
         );
+    }
+
+    /**
+     * Whether the search engines are asked to leave this page out.
+     */
+    public function isHiddenFromSearch(): bool
+    {
+        return $this->seo['noindex'] ?? false;
     }
 
     /**

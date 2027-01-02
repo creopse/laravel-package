@@ -77,7 +77,14 @@ class SeoController extends Controller
 
         $contents = [];
 
-        foreach (Permalink::whereNotNull('page_id')->orderBy('id')->get() as $permalink) {
+        foreach (Permalink::whereNotNull('page_id')
+            ->with(['page' => fn ($query) => $query->without('sections')->select(['id', 'seo'])])
+            ->orderBy('id')
+            ->get() as $permalink) {
+            if ($permalink->page?->isHiddenFromSearch()) {
+                continue;
+            }
+
             // Several permalinks can lead to the same contents: list one
             $content = $permalink->content_type.'/'.$permalink->content_id;
 
@@ -99,7 +106,7 @@ class SeoController extends Controller
             ->where('target_type', MenuItemTargetType::PAGE_LINK->value)
             ->where('is_active', true)
             ->whereNotNull('page_id')
-            ->with(['page' => fn ($query) => $query->without('sections')->select(['id', 'updated_at'])])
+            ->with(['page' => fn ($query) => $query->without('sections')->select(['id', 'seo', 'updated_at'])])
             ->orderBy('id')
             ->get();
 
@@ -114,6 +121,11 @@ class SeoController extends Controller
         foreach ($items as $item) {
             // Not an address of its own: a place in a page, or a parameter
             if (! $item->path || strpbrk($item->path, '#?{') !== false) {
+                continue;
+            }
+
+            // Listed, it would be asked for and then refused
+            if ($item->page?->isHiddenFromSearch()) {
                 continue;
             }
 
