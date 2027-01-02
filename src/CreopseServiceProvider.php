@@ -257,6 +257,26 @@ class CreopseServiceProvider extends ServiceProvider
         }
     }
 
+    /**
+     * The composer.json of a new site, for the installed version of Laravel.
+     * Each process has its own copy: two commands can run at the same time.
+     */
+    private function composerFile(): string
+    {
+        $content = json_decode((string) file_get_contents(__DIR__.'/../publishables/files/composer.json'), true);
+        $content['require']['laravel/framework'] = '^'.$this->getLaravelMajorVersion().'.0';
+
+        if ($this->isLaravelVersionBelow('12.0')) {
+            unset($content['require-dev']['laravel/pao']);
+        }
+
+        $file = (string) tempnam(sys_get_temp_dir(), 'creopse-composer-');
+        file_put_contents($file, json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        register_shutdown_function(fn () => @unlink($file));
+
+        return $file;
+    }
+
     public function boot(Router $router)
     {
         $this->applyPackageConfig();
@@ -732,23 +752,10 @@ class CreopseServiceProvider extends ServiceProvider
         ], 'creopse-react-agents-skills');
 
         // Publish other files
-        $composerFile = __DIR__.'/../publishables/files/composer.json';
-        $composerContent = file_get_contents($composerFile);
-
-        $editedComposerContent = json_decode($composerContent, true);
-        $editedComposerContent['require']['laravel/framework'] = '^'.$this->getLaravelMajorVersion().'.0';
-
-        if ($this->isLaravelVersionBelow('12.0')) {
-            unset($editedComposerContent['require-dev']['laravel/pao']);
-        }
-
-        $tempComposerFile = __DIR__.'/../publishables/files/composer.temp.json';
-        file_put_contents($tempComposerFile, json_encode($editedComposerContent, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-
         // Files that belong to the project once Creopse is installed: the
         // installer never replaces them on an existing site.
         $this->publishes([
-            $tempComposerFile => base_path('composer.json'),
+            ...($this->app->runningInConsole() ? [$this->composerFile() => base_path('composer.json')] : []),
             __DIR__.'/../publishables/files/env' => base_path('.env'),
             __DIR__.'/../publishables/files/env.production' => base_path('.env.production'),
             __DIR__.'/../publishables/files/npmrc' => base_path('.npmrc'),
@@ -792,13 +799,6 @@ class CreopseServiceProvider extends ServiceProvider
             __DIR__.'/../publishables/files/react/boost.json' => base_path('boost.json'),
             __DIR__.'/../publishables/files/react/opencode.json' => base_path('opencode.json'),
         ], 'creopse-react-files');
-
-        // Clean up composer temp file after publishing
-        register_shutdown_function(function () use ($tempComposerFile) {
-            if (file_exists($tempComposerFile)) {
-                unlink($tempComposerFile);
-            }
-        });
 
         // Publish providers
         $this->publishes([
