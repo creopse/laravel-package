@@ -32,5 +32,6 @@ require __DIR__.'/media-files.php';
 require __DIR__.'/app-data.php';
 require __DIR__.'/sessions.php';
 require __DIR__.'/videos.php';
+require __DIR__.'/webhooks.php';
 require __DIR__.'/news.php';
 require __DIR__.'/sms.php';

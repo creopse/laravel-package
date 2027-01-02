@@ -120,6 +120,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Webhooks
+    |--------------------------------------------------------------------------
+    |
+    | The messages sent to other tools when something happens on the site.
+    |
+    | - allow_private: also calls plain HTTP addresses and the servers of the
+    |   inside network, this one included. Only for a development site: whoever
+    |   manages the settings could otherwise reach them.
+    | - keep_days: how long what was sent is kept, to look into a problem.
+    |
+    */
+    'webhooks' => [
+        'allow_private' => env('CREOPSE_WEBHOOKS_ALLOW_PRIVATE', false),
+        'keep_days' => env('CREOPSE_WEBHOOKS_KEEP_DAYS', 15),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Response Compression
     |--------------------------------------------------------------------------
     |
