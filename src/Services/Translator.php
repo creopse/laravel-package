@@ -3,16 +3,20 @@
 namespace Creopse\Creopse\Services;
 
 use Creopse\Creopse\Enums\ResponseErrorCode;
+use Creopse\Creopse\Exceptions\AssistantException;
 use Creopse\Creopse\Exceptions\TranslationException;
 use Creopse\Creopse\Models\AppSetting;
+use Creopse\Creopse\Services\Assistant\AssistantSettings;
+use Creopse\Creopse\Services\Assistant\Translation;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Translates with the service set in the panel. From the server: DeepL refuses
- * the calls of a browser, and the keys stay here.
+ * Translates with the service chosen in the panel: Google, DeepL or the AI
+ * assistant. From the server: DeepL refuses the calls of a browser, and the keys
+ * stay here.
  */
 class Translator
 {
@@ -20,19 +24,60 @@ class Translator
 
     private const DEEPL_KEY = 'translation.deeplTranslate.apiKey';
 
+    public const SERVICE_SETTING = 'translation.service';
+
+    public const GOOGLE = 'google';
+
+    public const DEEPL = 'deepl';
+
+    public const ASSISTANT = 'assistant';
+
+    public const SERVICES = [self::GOOGLE, self::DEEPL, self::ASSISTANT];
+
+    /**
+     * Until one is chosen, the first that has a key. The assistant has to be
+     * chosen: its key was given for something else.
+     */
+    public static function service(): ?string
+    {
+        $chosen = AppSetting::where('key', self::SERVICE_SETTING)->value('value');
+
+        return match (true) {
+            in_array($chosen, self::SERVICES, true) => $chosen,
+            filled(self::key(self::GOOGLE_KEY)) => self::GOOGLE,
+            filled(self::key(self::DEEPL_KEY)) => self::DEEPL,
+            default => null,
+        };
+    }
+
     public static function isConfigured(): bool
     {
-        return filled(self::key(self::GOOGLE_KEY)) || filled(self::key(self::DEEPL_KEY));
+        return match (self::service()) {
+            self::GOOGLE => filled(self::key(self::GOOGLE_KEY)),
+            self::DEEPL => filled(self::key(self::DEEPL_KEY)),
+            self::ASSISTANT => AssistantSettings::key() !== null,
+            default => false,
+        };
     }
 
     /**
      * @throws TranslationException
+     * @throws AssistantException
      */
     public static function translate(string $text, string $target): string
     {
         $isHtml = $text !== strip_tags($text);
+        $service = self::service();
 
-        if (filled($key = self::key(self::GOOGLE_KEY))) {
+        if ($service === self::ASSISTANT) {
+            if (mb_strlen($text) > Translation::MAX_LENGTH) {
+                throw new TranslationException(ResponseErrorCode::TRANSLATION_TOO_LONG);
+            }
+
+            return app(Translation::class)->translate($text, $target, $isHtml);
+        }
+
+        if ($service === self::GOOGLE && filled($key = self::key(self::GOOGLE_KEY))) {
             return self::read(
                 fn (PendingRequest $http) => $http
                     // A key can be limited to the pages of the site
@@ -46,7 +91,7 @@ class Translator
             );
         }
 
-        if (filled($key = self::key(self::DEEPL_KEY))) {
+        if ($service === self::DEEPL && filled($key = self::key(self::DEEPL_KEY))) {
             // The keys of the free plan end with ":fx", and have their own address
             $host = str_ends_with($key, ':fx') ? 'api-free.deepl.com' : 'api.deepl.com';
 

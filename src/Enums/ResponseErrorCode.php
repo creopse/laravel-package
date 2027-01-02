@@ -42,6 +42,7 @@ enum ResponseErrorCode: string
     // Translation of the texts
     case TRANSLATION_NOT_CONFIGURED = 'translation/not_configured';
     case TRANSLATION_KEY_REFUSED = 'translation/key_refused';
+    case TRANSLATION_TOO_LONG = 'translation/too_long';
     case TRANSLATION_QUOTA = 'translation/quota';
     case TRANSLATION_UNREACHABLE = 'translation/unreachable';
     case TRANSLATION_FAILED = 'translation/failed';

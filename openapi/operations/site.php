@@ -178,9 +178,9 @@ return [
         'GET /translations/{locale}' => ['The translated texts of the site', 'returns' => 'json'],
         'POST /translate' => [
             'Translate a text with the service of the settings',
-            'body' => ['text' => 'string', 'target' => 'string # Language, such as `fr`'],
+            'body' => ['text' => 'string # 10000 characters at most with the AI assistant', 'target' => 'string # Language, such as `fr`'],
             'returns' => ['text' => 'string'],
-            'errors' => [503 => '`translation/not_configured`, `translation/key_refused`, `translation/quota`, `translation/unreachable` or `translation/failed`'],
+            'errors' => [503 => '`translation/not_configured`, `translation/key_refused`, `translation/quota`, `translation/too_long`, `translation/unreachable` or `translation/failed`. With the AI assistant, its own: `assistant/not_configured`, `assistant/key_refused`, `assistant/model_refused`, `assistant/no_credit`, `assistant/limit_reached`, `assistant/busy`, `assistant/unreachable`, `assistant/refused` or `assistant/failed`'],
         ],
         'GET /assistant/settings' => ['The settings of the AI assistant', 'The key is never given.', 'returns' => '@AssistantSettings'],
         'PUT /assistant/settings' => [
