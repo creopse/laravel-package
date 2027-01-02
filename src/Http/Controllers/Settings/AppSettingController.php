@@ -48,7 +48,7 @@ class AppSettingController extends Controller
         // are told that texts can be translated: the server does it.
         $settings = $user->can(PermissionList::MANAGE_APP_SETTINGS->value)
             ? AppSetting::query()
-            : AppSetting::where('key', 'not like', 'translation.%');
+            : AppSetting::where(fn ($query) => $query->where('key', 'not like', 'translation.%')->orWhere('key', Translator::SERVICE_SETTING));
 
         // A plugin has its own screen, and may ask for another permission
         $settings = $settings->where('key', 'not like', PluginSettings::PREFIX.'%')

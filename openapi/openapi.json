@@ -23038,7 +23038,8 @@
         "type": "object",
         "properties": {
          "text": {
-          "type": "string"
+          "type": "string",
+          "description": "10000 characters at most with the AI assistant"
          },
          "target": {
           "type": "string",
@@ -23096,7 +23097,7 @@
       "$ref": "#/components/responses/429"
      },
      "503": {
-      "description": "`translation/not_configured`, `translation/key_refused`, `translation/quota`, `translation/unreachable` or `translation/failed`",
+      "description": "`translation/not_configured`, `translation/key_refused`, `translation/quota`, `translation/too_long`, `translation/unreachable` or `translation/failed`. With the AI assistant, its own: `assistant/not_configured`, `assistant/key_refused`, `assistant/model_refused`, `assistant/no_credit`, `assistant/limit_reached`, `assistant/busy`, `assistant/unreachable`, `assistant/refused` or `assistant/failed`",
       "content": {
        "application/json": {
         "schema": {
@@ -28145,6 +28146,7 @@
      "mail/not_configured",
      "translation/not_configured",
      "translation/key_refused",
+     "translation/too_long",
      "translation/quota",
      "translation/unreachable",
      "translation/failed",

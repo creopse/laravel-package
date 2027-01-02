@@ -16,6 +16,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
@@ -370,6 +371,72 @@ it('keeps a key for each provider', function () {
 
     $this->putJson('/api/assistant/settings', ['model' => 'claude-opus-5-6', 'monthlyLimit' => 10])->assertOk()->assertJsonPath('data.hasKey', false);
     expect($available())->toBe('0');
+});
+
+function setTranslation(string $setting, string $value): void
+{
+    AppSetting::updateOrCreate(['key' => "translation.$setting"], ['value' => $value]);
+}
+
+it('translates, once it is chosen for it', function () {
+    // Who writes the texts, without the permission of the assistant
+    signInToAssistant(PermissionList::MANAGE_CONTENT);
+    $settings = fn () => collect($this->getJson('/api/app-settings')->assertOk()->json('data'))->pluck('value', 'key');
+    AppInformation::updateOrCreate(['key' => 'name'], ['value' => 'Chez Ama']);
+    $claude = fakeAssistant(claudeSays(['text' => " <p>Hello <a data-k=\"0\">you</a></p>\n"]), claudeSays(['text' => 'Hello']));
+
+    $this->postJson('/api/translate', ['text' => 'Bonjour', 'target' => 'en'])->assertStatus(503)->assertJsonPath('errorCode', 'translation/not_configured');
+    expect($settings()['translation.available'])->toBe('0');
+
+    setTranslation('service', 'assistant');
+    setTranslation('instructions', 'Tutoyer le lecteur.');
+    expect($settings()['translation.available'])->toBe('1')
+        ->and($settings()['translation.service'])->toBe('assistant')
+        ->and($settings()->has('translation.instructions'))->toBeFalse();
+
+    $this->postJson('/api/translate', ['text' => '<p>Bonjour <a data-k="0">toi</a></p>', 'target' => 'en'])
+        ->assertOk()->assertExactJson(['data' => ['text' => '<p>Hello <a data-k="0">you</a></p>']]);
+
+    $sent = sentToAssistant($claude);
+    expect($sent['system'])->toContain('into English')->toContain('Chez Ama')->toContain('Tutoyer le lecteur.')->toContain('The text is HTML')
+        ->and($sent['messages'][0]['content'][0]['text'])->toBe("<text>\n<p>Bonjour <a data-k=\"0\">toi</a></p>\n</text>")
+        ->and(AssistantRequest::sole()->task)->toBe('translation');
+
+    $this->postJson('/api/translate', ['text' => 'Bonjour', 'target' => 'en'])->assertOk()->assertJsonPath('data.text', 'Hello');
+    expect(sentToAssistant($claude)['system'])->not->toContain('HTML');
+});
+
+it('tells why it did not translate', function (Closure $prepare, string $text, string $code) {
+    signInToAssistant(PermissionList::MANAGE_CONTENT);
+    setTranslation('service', 'assistant');
+    $prepare();
+
+    $this->postJson('/api/translate', ['text' => $text, 'target' => 'en'])->assertStatus(503)->assertJsonPath('errorCode', $code);
+})->with([
+    'too long' => [fn () => fakeAssistant(), str_repeat('a', 10001), 'translation/too_long'],
+    'no key' => [fn () => AssistantSettings::saveKey(null), 'Bonjour', 'assistant/not_configured'],
+    'refused' => [fn () => fakeAssistant(claudeSays('', 'refusal')), 'Bonjour', 'assistant/refused'],
+    'empty' => [fn () => fakeAssistant(claudeSays(['text' => ' '])), 'Bonjour', 'assistant/failed'],
+]);
+
+it('leaves the translation to the service that is chosen', function () {
+    signInToAssistant(PermissionList::MANAGE_CONTENT, PermissionList::MANAGE_APP_SETTINGS);
+    Http::fake(['*deepl*' => Http::response(['translations' => [['text' => 'By DeepL']]]), '*google*' => Http::response(['data' => ['translations' => [['translatedText' => 'By Google']]]])]);
+    setTranslation('googleTranslate.apiKey', 'g');
+    setTranslation('deeplTranslate.apiKey', 'd');
+    $translate = fn () => $this->postJson('/api/translate', ['text' => 'Bonjour', 'target' => 'en'])->json('data.text');
+
+    // As before there was a choice
+    expect($translate())->toBe('By Google');
+
+    $this->putJson('/api/app-settings', ['translation.service' => 'deepl'])->assertOk();
+    expect($translate())->toBe('By DeepL');
+
+    $this->putJson('/api/app-settings', ['translation.service' => 'other'])->assertStatus(422);
+    $this->putJson('/api/app-settings', ['translation.instructions' => str_repeat('a', 2001)])->assertStatus(422);
+
+    setTranslation('deeplTranslate.apiKey', '');
+    $this->postJson('/api/translate', ['text' => 'Bonjour', 'target' => 'en'])->assertJsonPath('errorCode', 'translation/not_configured');
 });
 
 it('is not available without a key', function () {

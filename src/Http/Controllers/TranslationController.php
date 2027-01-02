@@ -3,6 +3,7 @@
 namespace Creopse\Creopse\Http\Controllers;
 
 use Creopse\Creopse\Enums\ResponseStatusCode;
+use Creopse\Creopse\Exceptions\AssistantException;
 use Creopse\Creopse\Exceptions\TranslationException;
 use Creopse\Creopse\Services\Translator;
 use Illuminate\Http\JsonResponse;
@@ -115,7 +116,7 @@ class TranslationController extends Controller
 
         try {
             return $this->sendResponse(['text' => Translator::translate($data['text'], $data['target'])]);
-        } catch (TranslationException $e) {
+        } catch (TranslationException|AssistantException $e) {
             return $this->sendResponse(null, ResponseStatusCode::SERVICE_UNAVAILABLE, 'Text not translated', $e->reason);
         }
     }

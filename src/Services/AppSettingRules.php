@@ -6,6 +6,7 @@ use Closure;
 use Creopse\Creopse\Models\AppSetting;
 use Creopse\Creopse\Models\MenuItem;
 use Creopse\Creopse\Models\Permalink;
+use Creopse\Creopse\Services\Assistant\Translation;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -61,6 +62,8 @@ class AppSettingRules
             ],
             $key === AppSetting::DEFAULT_LANGUAGE => ['nullable', Rule::in(SiteLanguages::AVAILABLE)],
             $key === 'adminProfileTypeLabel' => ['nullable', 'string', 'max:5000'],
+            $key === Translator::SERVICE_SETTING => ['nullable', Rule::in(Translator::SERVICES)],
+            $key === Translation::INSTRUCTIONS_SETTING => ['nullable', 'string', 'max:2000'],
             str_starts_with($key, 'translation.') => ['nullable', 'string', 'max:255'],
             str_starts_with($key, 'appearance.colors.'),
             str_starts_with($key, 'appearance.authPages.backgroundColor.') => ['nullable', 'string', 'max:500', self::COLOR],
