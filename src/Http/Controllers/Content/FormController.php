@@ -57,6 +57,7 @@ class FormController extends Controller
     private function save(Request $request, Form $form, ResponseStatusCode $status): JsonResponse
     {
         $validator = Validator::make($request->all(), [
+            'name' => ['nullable', 'string', 'max:80', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/'],
             'title' => ['required', 'string', 'max:5000'],
             'is_active' => ['sometimes', 'boolean'],
             ...FormFields::definitionRules(),
@@ -71,13 +72,17 @@ class FormController extends Controller
             'settings.keep_days' => ['nullable', 'integer', 'between:1,3650'],
         ]);
 
-        $validator->after(function ($validator) use ($request) {
+        $validator->after(function ($validator) use ($request, $form) {
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 
             if (trim(Form::textOf($request->input('title'))) === '') {
                 $validator->errors()->add('title', __('validation.required', ['attribute' => 'title']));
+            }
+
+            if (($owner = Form::findByName((string) $request->input('name'))) && ! $owner->is($form)) {
+                $validator->errors()->add('name', __('creopse::forms.name_taken'));
             }
 
             if (FormFields::lacksOptions($request->input('fields'))) {
@@ -99,7 +104,7 @@ class FormController extends Controller
             'settings' => Arr::only($request->input('settings') ?? [], self::SETTINGS),
             'is_active' => $request->boolean('is_active', $form->is_active ?? true),
         ]);
-        $form->name ??= $this->freeName($form);
+        $form->rename($request->input('name') ?: $form->name ?? $this->freeName($form));
         $form->save();
 
         return $this->sendResponse($form->refresh(), $status, 'Form saved successfully');
@@ -110,7 +115,7 @@ class FormController extends Controller
         $base = Str::limit(Str::slug(Form::textOf($form->title)), 80, '') ?: 'form';
         $name = $base;
 
-        for ($i = 2; Form::where('name', $name)->exists(); $i++) {
+        for ($i = 2; Form::findByName($name); $i++) {
             $name = "{$base}-{$i}";
         }
 

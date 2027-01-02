@@ -17,8 +17,9 @@ return new class extends Migration
     {
         Schema::create('forms', function (Blueprint $table) {
             $table->id();
-            // What the pages of the site call it: it never changes
+            // What the pages of the site call it. Its former names still lead to it
             $table->string('name', 100)->unique();
+            $table->json('former_names')->nullable();
             $table->text('title');
             $table->json('fields');
             $table->json('settings');

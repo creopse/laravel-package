@@ -78,7 +78,10 @@ class SiteFormController extends Controller
 
     private function formOf(string $name): Form
     {
-        return Form::where('name', $name)->where('is_active', true)->firstOrFail();
+        $form = Form::findByName($name);
+        abort_unless((bool) $form?->is_active, 404);
+
+        return $form;
     }
 
     private function thank()

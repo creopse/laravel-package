@@ -67,7 +67,7 @@ function sendContact($test, array $values = [], array $more = [])
     ]);
 }
 
-it('makes a form, whose name never changes', function () {
+it('makes a form, whose name does not follow its title', function () {
     formEditor(PermissionList::MANAGE_CONTENT);
 
     $form = $this->postJson('/api/forms', contactForm())->assertCreated()->json('data');
@@ -76,10 +76,36 @@ it('makes a form, whose name never changes', function () {
         ->and($form['settings']['successMessage'])->toBe('Merci')
         ->and($form['isActive'])->toBeTrue();
 
-    $this->putJson("/api/forms/{$form['id']}", contactForm(['title' => 'Autre', 'name' => 'x']))->assertOk()
+    $this->putJson("/api/forms/{$form['id']}", contactForm(['title' => 'Autre']))->assertOk()
         ->assertJsonPath('data.name', 'contact-us')->assertJsonPath('data.title', 'Autre');
 
     expect($this->postJson('/api/forms', contactForm())->json('data.name'))->toBe('contact-us-2');
+});
+
+it('can be renamed, and is still found by its former names', function () {
+    savedForm();
+    formEditor(PermissionList::MANAGE_CONTENT);
+    $form = Form::sole();
+    $rename = fn (string $name) => $this->putJson("/api/forms/{$form->id}", contactForm(['name' => $name]));
+
+    $rename('quote')->assertOk()->assertJsonPath('data.name', 'quote')->assertJsonPath('data.formerNames', ['contact']);
+    $rename('quote-request')->assertOk();
+    foreach (['contact', 'quote', 'quote-request'] as $name) {
+        $this->getJson("/api/site-forms/{$name}")->assertOk()->assertJsonPath('data.name', 'quote-request');
+    }
+    sendContact($this)->assertCreated();
+
+    // No other form can take one of its names, given or made from a title
+    foreach (['quote', 'quote-request'] as $name) {
+        expect($this->postJson('/api/forms', contactForm(['name' => $name]))->assertStatus(422)->json('data'))->toHaveKey('name');
+    }
+    expect($this->postJson('/api/forms', contactForm(['title' => 'Quote']))->json('data.name'))->toBe('quote-2')
+        ->and($this->postJson('/api/forms', contactForm(['name' => 'events']))->json('data.name'))->toBe('events');
+
+    // It can take back one of its own
+    $rename('contact')->assertOk()->assertJsonPath('data.formerNames', ['quote', 'quote-request']);
+    $form->refresh()->update(['is_active' => false]);
+    $this->getJson('/api/site-forms/quote')->assertNotFound();
 });
 
 it('refuses a form that could not work', function (array $values) {
@@ -87,6 +113,7 @@ it('refuses a form that could not work', function (array $values) {
 
     $this->postJson('/api/forms', contactForm($values))->assertStatus(422);
 })->with([
+    'a name with spaces' => [['name' => 'Mon formulaire']],
     'no field' => [['fields' => []]],
     'twice the same field' => [['fields' => [['key' => 'a', 'type' => 'text', 'label' => 'A'], ['key' => 'a', 'type' => 'text', 'label' => 'B']]]],
     'a key that changes on the way' => [['fields' => [['key' => 'firstName', 'type' => 'text', 'label' => 'A']]]],

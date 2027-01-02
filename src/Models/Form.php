@@ -13,6 +13,7 @@ use Illuminate\Support\Arr;
  *
  * @property int $id
  * @property string $name what the pages of the site call it
+ * @property array<int, string>|null $former_names
  * @property string $title
  * @property array<int, array<string, mixed>> $fields
  * @property array<string, mixed> $settings
@@ -26,6 +27,7 @@ class Form extends Model
     protected $guarded = [];
 
     protected $casts = [
+        'former_names' => 'array',
         'fields' => Json::class,
         'settings' => Json::class,
         'is_active' => 'boolean',
@@ -53,6 +55,29 @@ class Form extends Model
     public function shownFields(): array
     {
         return array_values(array_filter($this->fields, fn (array $field) => ! ($field['hidden'] ?? false)));
+    }
+
+    /**
+     * A page, a draft or the code of the site can still use a former name.
+     */
+    public static function findByName(string $name): ?self
+    {
+        return self::where('name', $name)->first()
+            ?? self::whereNotNull('former_names')->get()->first(fn (Form $form) => in_array($name, $form->former_names ?? [], true));
+    }
+
+    /**
+     * Gives another name to the form, without losing the pages that use it.
+     */
+    public function rename(string $name): void
+    {
+        if ($name === $this->name) {
+            return;
+        }
+
+        $former = array_diff([...($this->former_names ?? []), $this->name], [$name, null]);
+        $this->former_names = array_values(array_unique($former));
+        $this->name = $name;
     }
 
     public function setting(string $key): mixed
