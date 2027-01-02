@@ -74,6 +74,7 @@ use Creopse\Creopse\Console\Commands\Plugins\PluginUpdate;
 use Creopse\Creopse\Console\Commands\Restore;
 use Creopse\Creopse\Console\Commands\ScheduledCommand;
 use Creopse\Creopse\Console\Commands\SendNewsletter;
+use Creopse\Creopse\Console\Commands\SendWebhooks;
 use Creopse\Creopse\Console\Commands\SyncPermissions;
 use Creopse\Creopse\Console\Commands\Update;
 use Creopse\Creopse\Database\Seeders\DatabaseSeeder;
@@ -92,14 +93,18 @@ use Creopse\Creopse\Http\Middleware\LogSessionHistory;
 use Creopse\Creopse\Http\Middleware\ReadLanguageOfAddress;
 use Creopse\Creopse\Listeners\ContentSubscriber;
 use Creopse\Creopse\Listeners\TellFormMessage;
+use Creopse\Creopse\Listeners\WebhookSubscriber;
+use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\FormMessage;
 use Creopse\Creopse\Models\LoginCode;
 use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\Menu;
 use Creopse\Creopse\Models\MissingPage;
+use Creopse\Creopse\Models\NewsComment;
 use Creopse\Creopse\Models\NewsletterEmail;
 use Creopse\Creopse\Models\TrustedDevice;
 use Creopse\Creopse\Models\User;
+use Creopse\Creopse\Models\WebhookDelivery;
 use Creopse\Creopse\Observers\ContentObserver;
 use Creopse\Creopse\Services\ImageAlts;
 use Creopse\Creopse\Services\PluginSettings;
@@ -115,6 +120,7 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -240,6 +246,18 @@ class CreopseServiceProvider extends ServiceProvider
     }
 
     /**
+     * What is deleted must not stay in the messages of the webhooks.
+     */
+    private function forgetDeletedInWebhooks(): void
+    {
+        foreach ([FormMessage::class, ContentModelItem::class, NewsComment::class, User::class] as $model) {
+            $model::deleted(fn (Model $about) => rescue(
+                fn () => WebhookDelivery::where('subject', WebhookDelivery::subjectOf($about))->delete()
+            ));
+        }
+    }
+
+    /**
      * The composer.json of a new site, for the installed version of Laravel.
      * Each process has its own copy: two commands can run at the same time.
      */
@@ -267,6 +285,8 @@ class CreopseServiceProvider extends ServiceProvider
 
         $this->app->booted(fn () => $this->notifyOfForms());
         Event::listen(FormMessageEvent::class, TellFormMessage::class);
+        Event::subscribe(WebhookSubscriber::class);
+        $this->forgetDeletedInWebhooks();
         $this->app->make(HttpKernel::class)->pushMiddleware(ReadLanguageOfAddress::class)->pushMiddleware(HandleMissingPages::class);
 
         // Hook into the application's scheduler
@@ -283,12 +303,17 @@ class CreopseServiceProvider extends ServiceProvider
                 ->withoutOverlapping(5);
 
             // Delete password reset tokens that have expired every 15 minutes
+            // The messages that the webhooks did not receive
+            $schedule->command('creopse:send-webhooks')
+                ->everyMinute()
+                ->withoutOverlapping(5);
+
             $schedule->command('auth:clear-resets')->everyFifteenMinutes();
 
             // Expired codes and devices, what is older than a year in the log, the
             // newsletter addresses that nobody confirmed, the missing pages that
             // nobody asks for any more, and the messages that a form no longer keeps
-            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class, NewsletterEmail::class, MissingPage::class, FormMessage::class]])->daily();
+            $schedule->command('model:prune', ['--model' => [LoginCode::class, TrustedDevice::class, LoginLog::class, NewsletterEmail::class, MissingPage::class, FormMessage::class, WebhookDelivery::class]])->daily();
 
             // The articles published for later, whose time came
             $schedule->call(fn (ContentObserver $observer) => $observer->tellScheduled())
@@ -462,6 +487,7 @@ class CreopseServiceProvider extends ServiceProvider
                 Update::class,
                 AdminTwoFactor::class,
                 SendNewsletter::class,
+                SendWebhooks::class,
                 Backup::class,
                 Restore::class,
                 ScheduledCommand::class,
