@@ -201,8 +201,5 @@ return [
         'GET /data-changes' => ['When the contents last changed', 'To know whether a cached list is still good.', 'query' => Crud::SEARCH, 'returns' => 'list(items:@DataChange)'],
         'GET /data-changes/{data_change}' => ['A last change', 'returns' => '@DataChange'],
         'GET /data-changes/table/{tableName}' => ['The last change of a table', 'returns' => '@DataChange'],
-        'POST /data-changes' => ['Record a change', 'Refused to everyone: the site does it itself.', 'status' => []],
-        'PUT /data-changes/{data_change}' => ['Change a record', 'body' => ['tableName?' => 'string', 'changeId?' => 'string'], 'returns' => '@DataChange'],
-        'DELETE /data-changes/{data_change}' => ['Delete a record'],
     ],
 ];
