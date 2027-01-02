@@ -13,6 +13,21 @@ return [
     'email_verification' => 'Email verification',
     'email_verified_successfully' => 'Email successfully verified',
     'email_verified_successfully_text' => 'Your email address has been successfully verified. You can now access all the features.',
+    'authenticator_added' => [
+        'subject' => 'An authenticator app protects your :name account',
+        'intro' => 'Signing in to your account on :name now asks for a code from your app, in addition to the password.',
+        'warning' => 'If this was not you, tell the administrator of the site at once.',
+    ],
+    'authenticator_removed' => [
+        'subject' => 'The authenticator app was removed from your :name account',
+        'intro' => 'Signing in to your account on :name no longer asks for a code from your app.',
+        'warning' => 'If this was not you, change your password and tell the administrator of the site.',
+    ],
+    'authenticator_recovery_used' => [
+        'subject' => 'A recovery code was used for your :name account',
+        'intro' => 'Someone signed in to your account on :name with a recovery code. Codes left: :left.',
+        'warning' => 'If this was not you, change your password and your recovery codes.',
+    ],
     'back_to_site' => 'Back to the site',
     'email_not_verified' => 'Email not verified',
     'email_not_verified_text' => 'This link no longer matches your address. Ask for a new one from your account.',

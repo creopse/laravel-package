@@ -15,6 +15,10 @@ enum LoginLogEvent: string
     case DEVICE_FORGOTTEN = 'device-forgotten';
     case PASSKEY_ADDED = 'passkey-added';
     case PASSKEY_REMOVED = 'passkey-removed';
+    case AUTHENTICATOR_ADDED = 'authenticator-added';
+    case AUTHENTICATOR_REMOVED = 'authenticator-removed';
+    case RECOVERY_CODE_USED = 'recovery-code-used';
+    case RECOVERY_CODES_RENEWED = 'recovery-codes-renewed';
     case PASSWORD_CHANGED = 'password-changed';
     case PASSWORD_RESET = 'password-reset';
     case EMAIL_CHANGED = 'email-changed';

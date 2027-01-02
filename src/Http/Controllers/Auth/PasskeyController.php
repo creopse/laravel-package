@@ -12,20 +12,19 @@ use Creopse\Creopse\Models\LoginLog;
 use Creopse\Creopse\Models\User;
 use Creopse\Creopse\Models\UserPasskey;
 use Creopse\Creopse\Notifications\PasskeyAddedNotification;
-use Creopse\Creopse\Services\LoginAttempts;
 use Creopse\Creopse\Services\Passkeys;
 use Creopse\Creopse\Traits\CompletesLogin;
+use Creopse\Creopse\Traits\ConfirmsPassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 
 /**
  * Signing in with a passkey, and the passkeys of an account.
  */
 class PasskeyController extends Controller
 {
-    use CompletesLogin;
+    use CompletesLogin, ConfirmsPassword;
 
     public function __construct(private readonly Passkeys $passkeys) {}
 
@@ -84,20 +83,11 @@ class PasskeyController extends Controller
      */
     public function options(Request $request): JsonResponse
     {
-        $data = $request->validate(['current_password' => ['required', 'string']]);
         $user = $this->user($request);
 
-        if (LoginAttempts::exceeded($user, $request)) {
-            return $this->sendResponse(null, ResponseStatusCode::TOO_MANY_REQUESTS, 'Too many attempts');
+        if ($refusal = $this->refuseWrongPassword($request, $user)) {
+            return $refusal;
         }
-
-        if (! Hash::check($data['current_password'], (string) $user->password)) {
-            LoginAttempts::failed($user);
-
-            return $this->sendResponse(null, ResponseStatusCode::FORBIDDEN, 'Wrong password', ResponseErrorCode::AUTH_WRONG_PASSWORD);
-        }
-
-        LoginAttempts::clear($user);
 
         if (UserPasskey::where('user_id', $user->id)->count() >= Passkeys::MAX_PER_USER) {
             return $this->sendResponse(null, ResponseStatusCode::FORBIDDEN, 'Too many passkeys', ResponseErrorCode::AUTH_TOO_MANY_PASSKEYS);

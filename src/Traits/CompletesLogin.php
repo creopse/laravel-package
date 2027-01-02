@@ -25,7 +25,7 @@ trait CompletesLogin
     use DetectsMobileRequest;
 
     /**
-     * Sign the user in, or send them a code first if their account needs one
+     * Sign the user in, or ask them for a code first if their account needs one
      * and what they used does not count for two proofs.
      */
     protected function loginOrAskCode(Request $request, User $user, bool $remember = false, bool $hasTwoFactors = false): JsonResponse
@@ -42,7 +42,7 @@ trait CompletesLogin
             return $this->completeLogin($request, $user, $remember);
         }
 
-        $sent = LoginCodes::start($user, $request, remember: $remember);
+        $sent = LoginCodes::startLogin($user, $request, $remember);
 
         // An error, and not a success without a user: a client that does not
         // know this step must not take it for a sign-in

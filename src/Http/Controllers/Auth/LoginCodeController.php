@@ -14,7 +14,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The second step of a sign-in: the code received by e-mail.
+ * The second step of a sign-in: the code received by e-mail, or the one
+ * of the authenticator app.
  */
 class LoginCodeController extends Controller
 {
@@ -28,7 +29,7 @@ class LoginCodeController extends Controller
             'remember_device' => ['sometimes', 'boolean'],
         ]);
 
-        $code = LoginCodes::find($data['token'], LoginCode::PURPOSE_LOGIN);
+        $code = LoginCodes::find($data['token'], LoginCode::PURPOSE_LOGIN, LoginCode::PURPOSE_APP);
         $user = $code?->user;
 
         if (! $code || ! $user) {
