@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- **A busy site no longer gives a broken answer from time to time.** Each request wrote a temporary file in the folder of the package, then deleted it: two requests at the same time could delete it twice, and the text of an error was then added to the page or to the data. Only the commands write it now, in the temporary folder of the server.
 - **The admins are notified of the forms.** The listener that does it was registered nowhere, so nobody knew that a message had arrived. They get a notification in the panel, and an e-mail when they have turned it on in their preferences. Nothing to do in the files of the site.
 - **Replacing a file of the media library no longer breaks the contents that show it.** The new file had another address and the old one was deleted, so an image cropped in the library disappeared from the site. The contents, their drafts and their history now follow the new file, which stays in the folder of the old one.
 - **An image of the media library can be edited again.** The server refused to give the file to the editor, and the button did nothing.
