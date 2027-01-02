@@ -125,7 +125,6 @@ it('keeps out the accounts that may not sign in', function () {
 
     $this->user->update(['account_status' => AccountStatus::ENABLED->value]);
     $this->user->syncRoles(['user']);
-    $this->user->forceFill(['profile_type' => 'visitor'])->save();
     ($this->signIn)()->assertForbidden()->assertJsonPath('errorCode', 'auth/no_admin_access');
 
     $this->user->delete();
