@@ -25,5 +25,7 @@ Route::middleware('auth:sanctum')->prefix('/assistant')->name('assistant.')->gro
             ->middleware('permission:'.PermissionList::UPLOAD_MEDIA->value)->whereNumber('mediaFile')->name('alt');
         Route::post('/pages/{page}/seo', [AssistantController::class, 'seo'])
             ->middleware('permission:'.PermissionList::MANAGE_CONTENT->value)->name('seo');
+        // It reads nothing of the site: only the text that is sent
+        Route::post('/write', [AssistantController::class, 'write'])->name('write');
     });
 });

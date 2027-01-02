@@ -192,6 +192,43 @@ it('stops at the limit of the month', function () {
     $this->postJson("/api/assistant/media-files/{$image->id}/alt")->assertStatus(503)->assertJsonPath('errorCode', 'assistant/limit_reached');
 });
 
+it('proposes another version of a text', function () {
+    signInToAssistant(PermissionList::USE_ASSISTANT);
+    $claude = fakeClaude(claudeSays(['text' => "\n<p>Nous ouvrons <a data-k=\"0\">lundi</a>.</p>\n"]), claudeSays(['text' => 'Ouverture lundi']));
+
+    $this->postJson('/api/assistant/write', ['text' => '<p>Nous ouvron <a data-k="0">lundi</a>.</p>', 'action' => 'correct', 'html' => true])
+        ->assertOk()->assertExactJson(['data' => ['text' => '<p>Nous ouvrons <a data-k="0">lundi</a>.</p>']]);
+
+    $sent = sentToClaude($claude);
+    expect($sent['system'])->toContain('Correct the spelling')->toContain('The text is HTML')
+        ->and($sent['messages'][0]['content'][0]['text'])->toBe("<text>\n<p>Nous ouvron <a data-k=\"0\">lundi</a>.</p>\n</text>");
+
+    $this->postJson('/api/assistant/write', ['text' => 'Nous ouvrons lundi', 'action' => 'shorten', 'previous' => 'Lundi'])
+        ->assertOk()->assertJsonPath('data.text', 'Ouverture lundi');
+
+    $sent = sentToClaude($claude);
+    expect($sent['system'])->toContain('half the length')->not->toContain('HTML')
+        ->and($sent['messages'][0]['content'][0]['text'])->toContain("<previous>\nLundi\n</previous>")
+        ->and(AssistantRequest::pluck('task')->all())->toBe(['write', 'write']);
+});
+
+it('refuses a text that it cannot rework, without paying', function (array $data) {
+    signInToAssistant(PermissionList::USE_ASSISTANT);
+    $claude = fakeClaude();
+
+    $this->postJson('/api/assistant/write', ['text' => 'Bonjour', 'action' => 'correct', ...$data])->assertStatus(422);
+    expect($claude->getLastRequest())->toBeNull();
+})->with([[['text' => ' ']], [['text' => str_repeat('a', 10001)]], [['action' => 'translate']]]);
+
+it('gives no empty version, nor one to an account of the site', function () {
+    signInToAssistant(PermissionList::USE_ASSISTANT);
+    fakeClaude(claudeSays(['text' => ' ']));
+    $this->postJson('/api/assistant/write', ['text' => 'Bonjour', 'action' => 'warm'])->assertStatus(503)->assertJsonPath('errorCode', 'assistant/failed');
+
+    signInToAssistant(PermissionList::MANAGE_CONTENT);
+    $this->postJson('/api/assistant/write', ['text' => 'Bonjour', 'action' => 'warm'])->assertForbidden();
+});
+
 it('estimates the price of an image from the last ones', function () {
     signInToAssistant(PermissionList::USE_ASSISTANT);
     $estimate = fn () => $this->getJson('/api/assistant/alt-estimate')->assertOk()->json('data');
