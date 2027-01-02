@@ -33,6 +33,10 @@
 - **`/api/user/devices`, `/api/user/sessions` and `/api/user/place` give their content.** They always answered with an empty list.
 - **`/api/news-articles/categories`, `/api/news-categories/articles`, `/api/news-tags/articles` and `/api/video-categories/items` answer.** They were taken for the address of a single content, and not found.
 
+### Removed
+
+- **The routes that write `/api/data-changes`** (`POST`, `PUT`, `PATCH` and `DELETE`). Nothing used them: the site keeps this table itself. Any account could change or delete its lines, those of visitors included, and so mislead the caches that rely on it. Reading it does not change.
+
 ## 0.6.3
 
 The guided tour of the panel changes library, and the dependencies of the panel are up to date.

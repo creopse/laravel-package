@@ -2,9 +2,7 @@
 
 namespace Creopse\Creopse\Http\Controllers;
 
-use Creopse\Creopse\Enums\ResponseStatusCode;
 use Creopse\Creopse\Helpers\Functions;
-use Creopse\Creopse\Http\Requests\DataChangeRequest;
 use Creopse\Creopse\Http\Resources\DataChangeResource;
 use Creopse\Creopse\Models\DataChange;
 use Illuminate\Http\Request;
@@ -54,25 +52,6 @@ class DataChangeController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
-     */
-    public function store(DataChangeRequest $request)
-    {
-        $request->validated();
-
-        $dataChange = DataChange::create([
-            'table_name' => $request->input('table_name'),
-            'change_id' => $request->input('change_id'),
-        ]);
-
-        return $this->sendResponse(
-            new DataChangeResource($dataChange),
-            ResponseStatusCode::CREATED,
-            'DataChange created successfully'
-        );
-    }
-
-    /**
      * Display the specified resource.
      */
     public function show(DataChange $dataChange)
@@ -93,47 +72,5 @@ class DataChangeController extends Controller
         );
 
         return $this->sendResponse(new DataChangeResource($dataChange));
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, DataChange $dataChange)
-    {
-        $dataChange->update($request->only(['table_name', 'change_id']));
-
-        return $this->sendResponse(
-            new DataChangeResource($dataChange),
-            ResponseStatusCode::OK,
-            'DataChange updated successfully'
-        );
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(DataChange $dataChange)
-    {
-        $dataChange->delete();
-
-        return $this->sendResponse(
-            null,
-            ResponseStatusCode::OK,
-            'DataChange deleted successfully'
-        );
-    }
-
-    /**
-     * Remove permanently the specified resource from storage.
-     */
-    public function forceDestroy(DataChange $dataChange)
-    {
-        $dataChange->forceDelete();
-
-        return $this->sendResponse(
-            null,
-            ResponseStatusCode::OK,
-            'DataChange deleted permanently successfully'
-        );
     }
 }

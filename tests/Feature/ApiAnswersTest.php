@@ -1,7 +1,6 @@
 <?php
 
 use Creopse\Creopse\Mail\CommonMail;
-use Creopse\Creopse\Models\DataChange;
 use Creopse\Creopse\Models\MediaFile;
 use Creopse\Creopse\Models\NewsArticle;
 use Creopse\Creopse\Models\Page;
@@ -257,9 +256,6 @@ it('answers as described for the notifications', function () {
 });
 
 it('answers as described for the tools', function () {
-    $this->postJson('/api/data-changes', ['tableName' => 'custom', 'changeId' => 'a'])->assertForbidden();
-    $this->deleteJson('/api/data-changes/'.DataChange::value('id'))->assertOk();
-
     $this->putJson('/api/backups/settings', ['frequency' => 'weekly', 'keep' => 5, 'media' => true])->assertOk();
     $this->postJson('/api/email', ['subject' => 'Hi', 'title' => 'Hi', 'content' => 'Text', 'recipients' => ['a@example.com']])->assertOk();
     Mail::assertSent(CommonMail::class);
