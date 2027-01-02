@@ -127,13 +127,15 @@ class ContentDiff
 
     /**
      * @param  array<string, array{field: string|null, labels: array<int, string>, lang: string|null, value: mixed}>  $entries
-     * @param  array<string, string|null>  $seo
+     * @param  array<string, string|bool|null>  $seo
      */
     private function addSeo(array &$entries, array $seo): void
     {
         foreach (['title', 'description', 'image'] as $key) {
             $this->addValue($entries, "seo.{$key}", "seo_{$key}", [], $seo[$key] ?? null);
         }
+
+        $this->addValue($entries, 'seo.noindex', 'seo_noindex', [], (bool) ($seo['noindex'] ?? false));
     }
 
     /**

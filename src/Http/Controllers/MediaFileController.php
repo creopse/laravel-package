@@ -64,6 +64,10 @@ class MediaFileController extends Controller
                 }
             }
 
+            if ($request->boolean('withoutAlt')) {
+                $mediaFiles = $mediaFiles->where('type', MediaFileType::IMAGE->value)->whereNull('alt');
+            }
+
             if ($months) {
                 $mediaFiles = $mediaFiles->where(function ($query) use ($months) {
                     foreach ($months as $month) {

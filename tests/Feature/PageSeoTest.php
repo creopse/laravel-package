@@ -157,3 +157,49 @@ it('leaves them alone when an older version, kept before they existed, is put ba
     $this->postJson("/api/content-versions/page/{$page->id}/".ContentVersion::min('id').'/restore')->assertOk();
     expect($page->fresh()->seoText('title'))->toBe('Kept');
 });
+
+it('hides a page from the search engines, without hiding it from the visitors', function () {
+    $page = aboutPage(['noindex' => true]);
+    $listed = fn () => str_contains((string) $this->get('/sitemap.xml')->getContent(), '/about<');
+
+    $this->get('/about', ['X-Inertia' => 'true'])->assertOk()->assertHeader('X-Robots-Tag', 'noindex');
+    expect($listed())->toBeFalse();
+    // A forbidden address is never read: its header would not be seen
+    expect($this->get('/robots.txt')->getContent())->toContain("Disallow:\n");
+
+    $page->update(['seo' => null]);
+    $this->get('/about', ['X-Inertia' => 'true'])->assertOk()->assertHeaderMissing('X-Robots-Tag');
+    expect($listed())->toBeTrue();
+});
+
+it('hides the contents shown by a hidden page', function () {
+    $hidden = Page::create(['name' => 'Article', 'title' => 'Article', 'seo' => ['noindex' => true]]);
+    $shown = Page::create(['name' => 'Post', 'title' => 'Post']);
+    Permalink::create(['path_prefix' => '/news', 'content_type' => 'news-article', 'content_param' => 'slug', 'page_id' => $hidden->id]);
+    Route::middleware(HandleInertiaRequests::class)->get('/news/{id}', [DynamicPageController::class, 'getContentPage']);
+    $article = NewsArticle::create(['title' => '{"en":"Secret"}', 'status' => 3, 'published_at' => now()->subDay()]);
+
+    $this->get("/news/{$article->slug}", ['X-Inertia' => 'true'])->assertOk()->assertHeader('X-Robots-Tag', 'noindex');
+    expect($this->get('/sitemap.xml')->getContent())->not->toContain($article->slug);
+
+    // Another address of the same contents takes its place
+    Permalink::create(['path_prefix' => '/blog', 'content_type' => 'news-article', 'content_param' => 'slug', 'page_id' => $shown->id]);
+    expect($this->get('/sitemap.xml')->getContent())->toContain("/blog/{$article->slug}<");
+});
+
+it('saves that a page is hidden, and keeps it in the history', function () {
+    pageEditor();
+    $page = Page::create(['name' => 'About', 'title' => '{"en":"About"}']);
+    $url = "/api/pages/{$page->slug}";
+
+    $this->putJson($url, ['seo' => ['noindex' => true]])->assertOk()->assertJsonPath('data.seo.noindex', true);
+    $this->putJson($url, ['seo' => ['noindex' => 'maybe']])->assertStatus(422);
+    $this->putJson($url, ['seo' => ['noindex' => false]])->assertOk()->assertJsonPath('data.seo', null);
+
+    $hidden = ContentVersion::where('type', 'page')->get()->firstWhere('state.seo.noindex', true);
+    $changes = $this->getJson("/api/content-versions/page/{$page->id}/{$hidden->id}")->assertOk()->json('data');
+    expect($changes)->toHaveCount(1)->and($changes[0])->toMatchArray(['field' => 'seoNoindex', 'before' => false, 'after' => true]);
+
+    $this->postJson("/api/content-versions/page/{$page->id}/{$hidden->id}/restore")->assertOk();
+    expect($page->fresh()->isHiddenFromSearch())->toBeTrue();
+});

@@ -48,6 +48,8 @@ class HandleInertiaRequests extends Middleware
      */
     protected $rootView = 'app';
 
+    private const NOINDEX = 'creopse.noindex';
+
     /**
      * Determines the current asset version.
      *
@@ -61,6 +63,9 @@ class HandleInertiaRequests extends Middleware
     /**
      * The first page is a view, which has its alternative texts from the
      * service provider. The next ones are read as JSON.
+     *
+     * A page hidden from the search engines says it in a header: the templates
+     * have nothing to do.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -68,6 +73,10 @@ class HandleInertiaRequests extends Middleware
 
         if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
             $response->setContent(app(ImageAlts::class)->addToJson((string) $response->getContent(), $request));
+        }
+
+        if ($request->attributes->get(self::NOINDEX)) {
+            $response->headers->set('X-Robots-Tag', 'noindex');
         }
 
         return $response;
@@ -152,6 +161,7 @@ class HandleInertiaRequests extends Middleware
         // What the page says of itself comes first. An address that leads to one
         // section of the page keeps its own title.
         $page = $pageData?->resource;
+        $request->attributes->set(self::NOINDEX, (bool) $page?->isHiddenFromSearch());
         $seoTitle = isset($menuItem->section_key) ? '' : $page?->seoText('title');
 
         return array_merge(parent::share($request), [
