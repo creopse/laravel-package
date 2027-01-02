@@ -7,6 +7,7 @@ use Creopse\Creopse\Http\Controllers\Auth\EmailVerificationController;
 use Creopse\Creopse\Http\Controllers\Auth\LoginCodeController;
 use Creopse\Creopse\Http\Controllers\Auth\LoginController;
 use Creopse\Creopse\Http\Controllers\Auth\LogoutController;
+use Creopse\Creopse\Http\Controllers\Auth\PasskeyController;
 use Creopse\Creopse\Http\Controllers\Auth\PasswordResetController;
 use Creopse\Creopse\Http\Controllers\Auth\ProviderController;
 use Creopse\Creopse\Http\Controllers\Auth\RegistrationController;
@@ -42,7 +43,24 @@ Route::prefix('/auth')->group(function () {
         ->middleware('throttle:5,1,login-code-resend')
         ->name('login.code.resend');
 
+    Route::post('/passkeys/login/options', [PasskeyController::class, 'loginOptions'])
+        ->middleware('throttle:30,1,passkey-options')
+        ->name('passkeys.login.options');
+
+    Route::post('/passkeys/login', [PasskeyController::class, 'login'])
+        ->middleware('throttle:10,1,passkey-login')
+        ->name('passkeys.login');
+
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/passkeys', [PasskeyController::class, 'index'])->name('passkeys.index');
+        Route::put('/passkeys/{id}', [PasskeyController::class, 'update'])->whereNumber('id')->name('passkeys.update');
+        Route::delete('/passkeys/{id}', [PasskeyController::class, 'destroy'])->whereNumber('id')->name('passkeys.destroy');
+
+        Route::middleware('throttle:10,1,passkey-add')->group(function () {
+            Route::post('/passkeys/options', [PasskeyController::class, 'options'])->name('passkeys.options');
+            Route::post('/passkeys', [PasskeyController::class, 'store'])->name('passkeys.store');
+        });
+
         Route::get('/trusted-devices', [TwoFactorController::class, 'devices'])->name('trusted-devices.index');
         Route::delete('/trusted-devices/{id}', [TwoFactorController::class, 'forgetDevice'])
             ->whereNumber('id')

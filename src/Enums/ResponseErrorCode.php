@@ -68,6 +68,10 @@ enum ResponseErrorCode: string
     case AUTH_CODE_EXPIRED = 'auth/code_expired';
     case AUTH_CODE_REQUIRED = 'auth/code_required';
     case AUTH_TOO_MANY_CODES = 'auth/too_many_codes';
+    case AUTH_PASSKEY_REFUSED = 'auth/passkey_refused';
+    case AUTH_PASSKEY_EXPIRED = 'auth/passkey_expired';
+    case AUTH_PASSKEY_UNKNOWN = 'auth/passkey_unknown';
+    case AUTH_TOO_MANY_PASSKEYS = 'auth/too_many_passkeys';
 
     // An address that belongs to a deleted account
     case USER_DELETED_ACCOUNT = 'user/deleted_account';
