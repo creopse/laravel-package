@@ -20,6 +20,8 @@ class CampaignController extends Controller
 {
     use ManagesSubscribers;
 
+    private const FIELDS = ['title', 'subject', 'content', 'raw_content', 'recipients'];
+
     private const RULES = [
         'title' => ['required', 'string', 'max:255'],
         'subject' => ['required', 'string', 'max:255'],
@@ -59,7 +61,7 @@ class CampaignController extends Controller
             return $invalid;
         }
 
-        $campaign = NewsletterCampaign::create($request->only(array_keys(self::RULES)));
+        $campaign = NewsletterCampaign::create($request->only(self::FIELDS));
 
         return $this->sendResponse(
             $campaign->loadProgress(),
@@ -92,7 +94,7 @@ class CampaignController extends Controller
             return $invalid;
         }
 
-        $campaign->update($request->only(array_keys(self::RULES)));
+        $campaign->update($request->only(self::FIELDS));
 
         return $this->sendResponse(
             $campaign->loadProgress(),

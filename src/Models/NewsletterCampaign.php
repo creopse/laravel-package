@@ -2,6 +2,7 @@
 
 namespace Creopse\Creopse\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,9 +23,21 @@ class NewsletterCampaign extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'recipients' => 'array',
         'history' => 'array',
     ];
+
+    /**
+     * Versions 0.3 to 0.6 saved `{"0": "a@b.c", "*": ["a@b.c"]}` and not a list
+     *
+     * @return Attribute<array<int, string>, array<int, string>>
+     */
+    protected function recipients(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => array_values(array_filter((array) json_decode($value ?? '', true), 'is_string')),
+            set: fn (array $value) => json_encode(array_values($value)),
+        );
+    }
 
     /**
      * @return HasMany<NewsletterSend, $this>

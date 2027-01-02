@@ -42,22 +42,25 @@ Route::middleware(['auth:sanctum', 'permission:'.PermissionList::MANAGE_NEWS->va
 // Articles
 Route::get('news-articles/headlines/{limit?}', [ArticleController::class, 'indexHeadlines'])->name('articles.headlines');
 Route::get('news-articles/random/{limit?}', [ArticleController::class, 'indexRandomList'])->name('articles.random');
-Route::apiResource('news-articles', ArticleController::class)->only(['index', 'show']);
 Route::get('news-articles/categories', [ArticleController::class, 'indexWithCategories'])->name('articles.categories.index');
 Route::post('news-articles/list', [ArticleController::class, 'showList'])->name('articles.list');
 Route::get('news-articles/search/{query?}', [ArticleController::class, 'searchArticles'])->name('articles.search');
 Route::get('news-articles/list/months', [ArticleController::class, 'showMonthsList'])->name('articles.list.months');
+// Last, or it would answer to the addresses above
+Route::apiResource('news-articles', ArticleController::class)->only(['index', 'show']);
 
 // Categories
-Route::apiResource('news-categories', CategoryController::class)->only(['index', 'show']);
 Route::get('news-categories/articles', [CategoryController::class, 'indexWithArticles'])->name('categories.articles.index');
 Route::get('news-categories/articles/{newsCategory?}', [CategoryController::class, 'showWithArticles'])->name('category.articles.index');
+// Last, or it would answer to the addresses above
+Route::apiResource('news-categories', CategoryController::class)->only(['index', 'show']);
 
 // Comments
 Route::apiResource('news-comments', CommentController::class)->only(['index', 'show']);
 Route::apiResource('news-comments', CommentController::class)->only(['store'])->middleware('throttle:creopse-forms');
 
 // Tags
-Route::apiResource('news-tags', TagController::class)->only(['index', 'show']);
 Route::get('news-tags/articles', [TagController::class, 'indexWithArticles'])->name('tags.articles.index');
 Route::get('news-tags/articles/{newsTag?}', [TagController::class, 'showWithArticles'])->name('tag.articles.index');
+// Last, or it would answer to the addresses above
+Route::apiResource('news-tags', TagController::class)->only(['index', 'show']);
