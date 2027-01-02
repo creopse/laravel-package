@@ -12,14 +12,24 @@ use Creopse\Creopse\Services\Webhooks\Webhooks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class WebhookController extends Controller
 {
-    /** Who cannot read these in the panel cannot send them elsewhere */
+    /** Who cannot read these in the panel cannot send them elsewhere: one of them is enough */
     private const PERMISSIONS = [
-        'form.message' => PermissionList::MANAGE_FORM_MESSAGES,
-        'user.registered' => PermissionList::VIEW_USERS,
+        'form' => [PermissionList::MANAGE_FORM_MESSAGES],
+        'user' => [PermissionList::VIEW_USERS],
+        'comment' => [PermissionList::MANAGE_NEWS],
+        'article' => [
+            PermissionList::MANAGE_NEWS,
+            PermissionList::CREATE_ARTICLE,
+            PermissionList::EDIT_ARTICLE,
+            PermissionList::DELETE_ARTICLE,
+            PermissionList::MANAGE_CONTENT,
+        ],
+        'item' => [PermissionList::VIEW_CONTENT, PermissionList::MANAGE_CONTENT, PermissionList::USE_VISUAL_EDITOR],
     ];
 
     public function __construct(private readonly Webhooks $webhooks) {}
@@ -125,8 +135,10 @@ class WebhookController extends Controller
      */
     private function authorizeEvents(Request $request, array $events): void
     {
-        foreach (array_intersect_key(self::PERMISSIONS, array_flip($events)) as $permission) {
-            abort_unless((bool) $request->user()?->can($permission->value), 403);
+        foreach (array_unique(array_map(fn (string $event) => Str::before($event, '.'), $events)) as $about) {
+            $permissions = array_column(self::PERMISSIONS[$about] ?? [], 'value');
+
+            abort_if($permissions !== [] && ! $request->user()?->canAny($permissions), 403);
         }
     }
 

@@ -4,6 +4,8 @@ use Creopse\Creopse\Enums\NewsArticleStatus;
 use Creopse\Creopse\Enums\PermissionList;
 use Creopse\Creopse\Enums\WebhookStatus;
 use Creopse\Creopse\Events\Content\FormMessageEvent;
+use Creopse\Creopse\Models\ContentModel;
+use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\Form;
 use Creopse\Creopse\Models\FormMessage;
 use Creopse\Creopse\Models\NewsArticle;
@@ -168,7 +170,7 @@ it('calls the server it checked', function () {
 });
 
 it('is managed in the panel, without showing its secret', function () {
-    settingsManager();
+    settingsManager(PermissionList::MANAGE_NEWS);
     $made = $this->postJson('/api/webhooks', ['name' => 'CRM', 'url' => WEBHOOK_URL, 'events' => ['article.published']])->assertCreated()->json('data');
     expect($made)->not->toHaveKey('secret')->toMatchArray(['isActive' => true]);
 
@@ -209,7 +211,11 @@ it('does not let an account send elsewhere what it cannot read', function () {
     $delivery = app(Webhooks::class)->prepare($webhook, 'form.message', ['id' => 1]);
 
     $this->postJson('/api/webhooks', [...$values, 'events' => ['form.message']])->assertForbidden();
-    $this->postJson('/api/webhooks', [...$values, 'events' => ['user.registered']])->assertForbidden();
+
+    foreach (['user.registered', 'item.created', 'article.created', 'comment.created'] as $event) {
+        $this->postJson('/api/webhooks', [...$values, 'events' => [$event]])->assertForbidden();
+    }
+
     $this->putJson("/api/webhooks/{$webhook->id}", [...$values, 'events' => ['page.updated']])->assertForbidden();
     $this->getJson("/api/webhooks/{$webhook->id}/secret")->assertForbidden();
     $this->getJson("/api/webhook-deliveries/{$delivery->id}")->assertForbidden();
@@ -229,6 +235,13 @@ it('forgets what was deleted, and what is old', function () {
     expect(WebhookDelivery::count())->toBe(1);
     $message->delete();
     expect(WebhookDelivery::count())->toBe(0);
+
+    webhookFor(['item.created', 'item.deleted']);
+    $item = ContentModelItem::create(['content_model_id' => ContentModel::create(['name' => 'entry', 'title' => 'Entry'])->id, 'title' => 'Ada', 'content_model_data' => ['index' => ['email' => 'ada@example.com']]]);
+    expect(WebhookDelivery::sole()->body)->toContain('ada@example.com');
+    $item->delete();
+    expect(WebhookDelivery::pluck('event')->all())->toBe(['item.deleted']);
+    WebhookDelivery::query()->delete();
 
     app(Webhooks::class)->prepare(Webhook::first(), 'page.updated', ['id' => 1]);
     $this->travel(16)->days();

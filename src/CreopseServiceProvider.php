@@ -94,6 +94,7 @@ use Creopse\Creopse\Http\Middleware\ReadLanguageOfAddress;
 use Creopse\Creopse\Listeners\ContentSubscriber;
 use Creopse\Creopse\Listeners\TellFormMessage;
 use Creopse\Creopse\Listeners\WebhookSubscriber;
+use Creopse\Creopse\Models\ContentModelItem;
 use Creopse\Creopse\Models\FormMessage;
 use Creopse\Creopse\Models\LoginCode;
 use Creopse\Creopse\Models\LoginLog;
@@ -249,7 +250,7 @@ class CreopseServiceProvider extends ServiceProvider
      */
     private function forgetDeletedInWebhooks(): void
     {
-        foreach ([FormMessage::class, NewsComment::class, User::class] as $model) {
+        foreach ([FormMessage::class, ContentModelItem::class, NewsComment::class, User::class] as $model) {
             $model::deleted(fn (Model $about) => rescue(
                 fn () => WebhookDelivery::where('subject', WebhookDelivery::subjectOf($about))->delete()
             ));

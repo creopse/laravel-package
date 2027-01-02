@@ -65,7 +65,7 @@ class WebhookSubscriber
                 'title' => self::text($event->attributes['title'] ?? null),
                 'permanently' => $event->permanently,
             ]
-            : $this->describe($event->content()));
+            : $this->describe($event->content()), $event instanceof ContentDeletedEvent ? null : $event->content());
     }
 
     public function onFormMessage(FormMessageEvent $event): void
